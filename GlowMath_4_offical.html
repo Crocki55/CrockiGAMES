@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GlowMath</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for the icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Tone.js for sound generation -->
+    <script src="https://cdn.jsdelivr.net/npm/tone@14.7.58/build/Tone.js"></script>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, query, where, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables for Firebase
+        window.initializeApp = initializeApp;
+        window.getAuth = getAuth;
+        window.signInAnonymously = signInAnonymously;
+        window.onAuthStateChanged = onAuthStateChanged;
+        window.getFirestore = getFirestore;
+        window.doc = doc;
+        window.getDoc = getDoc;
+        window.setDoc = setDoc;
+        window.onSnapshot = onSnapshot;
+        window.collection = collection;
+        window.query = query;
+        window.where = where;
+        window.signOut = signOut;
+        window.signInWithCustomToken = signInWithCustomToken;
+        window.addDoc = addDoc;
+        window.getDocs = getDocs;
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d0d0d; /* Very dark background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden; /* Hide horizontal scrollbar */
+        }
+
+        /* Adjusting for landscape and wider screens */
+        @media (min-width: 640px) {
+            .game-container-wrapper {
+                max-width: 600px;
+            }
+        }
+        
+        .neon-glow {
+            box-shadow: 0 0 5px #f0abfc, 0 0 10px #f0abfc, 0 0 15px #f0abfc, 0 0 20px #f0abfc;
+        }
+
+        .text-glow {
+            text-shadow: 0 0 5px #d946ef, 0 0 10px #d946ef, 0 0 15px #d946ef;
+        }
+
+        .answers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 1rem;
+        }
+
+        /* --- Admin Panel Styles --- */
+        .admin-panel-container {
+            position: fixed;
+            top: 0;
+            right: 0;
+            height: 100vh;
+            width: 300px;
+            background-color: #1a1a1a;
+            border-left: 2px solid #d946ef;
+            transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            transform: translateX(100%);
+            z-index: 40;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+        .admin-panel-container.visible-panel {
+            transform: translateX(0);
+        }
+
+        .modal {
+            background-color: rgba(0, 0, 0, 0.75);
+            z-index: 50;
+        }
+        .admin-glow-button {
+            box-shadow: 0 0 5px #f0abfc, 0 0 20px #f0abfc;
+            transition: all 0.3s ease;
+        }
+        .admin-glow-button:hover {
+            box-shadow: 0 0 10px #f0abfc, 0 0 40px #f0abfc;
+        }
+        
+        /* Disable hover effect for disabled hint toggle */
+        #hints-toggle:disabled + div {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        #hints-toggle:disabled {
+            cursor: not-allowed;
+        }
+
+        /* --- Full Screen Feedback Overlay --- */
+        .feedback-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+            z-index: 100;
+        }
+        .feedback-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+    </style>
+</head>
+<body>
+    <div class="absolute top-8 left-8 text-6xl text-lime-400 text-glow">😜</div>
+    <div class="absolute bottom-8 left-8 text-6xl text-rose-400 text-glow">💩</div>
+    <div class="absolute bottom-8 right-8 text-6xl text-cyan-400 text-glow">🥳</div>
+    
+    <!-- Top-left button for Holly's Slay Math -->
+    <div class="fixed top-4 left-4 z-50">
+        <button id="holly-slay-btn-side" class="bg-pink-600 hover:bg-pink-700 text-white font-bold p-4 rounded-full shadow-lg transition duration-300 transform hover:scale-110 z-50 admin-glow-button">
+            <i class="fas fa-magic"></i>
+        </button>
+    </div>
+    
+    <!-- Top-right button for Admin Panel -->
+    <div class="fixed top-4 right-4 z-50">
+        <button id="toggle-admin-btn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold p-4 rounded-full shadow-lg transition duration-300 transform hover:scale-110 z-50 admin-glow-button">
+            <i class="fas fa-user-shield"></i>
+        </button>
+    </div>
+
+    <!-- Main Game Container -->
+    <div class="bg-gray-900 p-8 rounded-2xl shadow-2xl w-full text-center border-4 border-fuchsia-500 game-container-wrapper hidden" id="main-game-wrapper">
+        
+        <!-- Updated X Logo with a cool name -->
+        <div class="flex flex-col items-center mb-4">
+            <div class="text-9xl font-extrabold text-lime-400 text-glow">
+                <i class="fas fa-meteor"></i>
+            </div>
+            <h1 class="text-3xl font-bold mt-2 text-white">GlowMath</h1>
+            <p id="greeting-display" class="text-lg text-gray-400 mt-2 hidden"></p>
+        </div>
+        
+        <!-- Main Menu Screen -->
+        <div id="main-menu-screen" class="space-y-6 hidden">
+            <h2 class="text-2xl font-semibold text-white mb-4">Choose a Game Mode:</h2>
+            <div class="grid grid-cols-1 gap-4">
+                <button id="addition-main-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Addition
+                </button>
+                <button id="subtraction-main-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtraction
+                </button>
+                <button id="times-table-main-btn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Times Tables
+                </button>
+                <button id="division-main-btn" class="bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division
+                </button>
+                <button id="game-history-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    <i class="fas fa-history mr-2"></i> Game History
+                </button>
+            </div>
+        </div>
+
+        <!-- Addition Selection Screen -->
+        <div id="addition-selection-screen" class="space-y-6 hidden">
+            <h2 class="text-2xl font-semibold text-white mb-4">Choose an Addition Table:</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <button id="add-1-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 1
+                </button>
+                <button id="add-2-btn" class="bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 2
+                </button>
+                <button id="add-3-btn" class="bg-lime-500 hover:bg-lime-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 3
+                </button>
+                <button id="add-4-btn" class="bg-rose-500 hover:bg-rose-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 4
+                </button>
+                <button id="add-5-btn" class="bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 5
+                </button>
+                <button id="add-6-btn" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 6
+                </button>
+                <button id="add-7-btn" class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 7
+                </button>
+                <button id="add-8-btn" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 8
+                </button>
+                <button id="add-9-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 9
+                </button>
+                <button id="add-10-btn" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 10
+                </button>
+                <button id="add-11-btn" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 11
+                </button>
+                <button id="add-12-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Add 12
+                </button>
+            </div>
+            <button id="mixed-add-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Mixed Addition
+            </button>
+            <button id="back-from-add-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Back
+            </button>
+        </div>
+
+        <!-- Subtraction Selection Screen -->
+        <div id="subtraction-selection-screen" class="space-y-6 hidden">
+            <h2 class="text-2xl font-semibold text-white mb-4">Choose a Subtraction Table:</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <button id="sub-1-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 1
+                </button>
+                <button id="sub-2-btn" class="bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 2
+                </button>
+                <button id="sub-3-btn" class="bg-lime-500 hover:bg-lime-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 3
+                </button>
+                <button id="sub-4-btn" class="bg-rose-500 hover:bg-rose-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 4
+                </button>
+                <button id="sub-5-btn" class="bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 5
+                </button>
+                <button id="sub-6-btn" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 6
+                </button>
+                <button id="sub-7-btn" class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 7
+                </button>
+                <button id="sub-8-btn" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 8
+                </button>
+                <button id="sub-9-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 9
+                </button>
+                <button id="sub-10-btn" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 10
+                </button>
+                <button id="sub-11-btn" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 11
+                </button>
+                <button id="sub-12-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtract 12
+                </button>
+            </div>
+            <button id="mixed-sub-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Mixed Subtraction
+            </button>
+            <button id="back-from-sub-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Back
+            </button>
+        </div>
+
+        <!-- Times Table Selection Screen -->
+        <div id="times-table-selection-screen" class="space-y-6 hidden">
+            <h2 class="text-2xl font-semibold text-white mb-4">Choose a Times Table:</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <button id="1-times-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    1 Times Table
+                </button>
+                <button id="2-times-btn" class="bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    2 Times Table
+                </button>
+                <button id="3-times-btn" class="bg-lime-500 hover:bg-lime-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    3 Times Table
+                </button>
+                <button id="4-times-btn" class="bg-rose-500 hover:bg-rose-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    4 Times Table
+                </button>
+                <button id="5-times-btn" class="bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    5 Times Table
+                </button>
+                <button id="6-times-btn" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    6 Times Table
+                </button>
+                <button id="7-times-btn" class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    7 Times Table
+                </button>
+                <button id="8-times-btn" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    8 Times Table
+                </button>
+                <button id="9-times-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    9 Times Table
+                </button>
+                <button id="10-times-btn" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    10 Times Table
+                </button>
+                <button id="11-times-btn" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    11 Times Table
+                </button>
+                <button id="12-times-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    12 Times Table
+                </button>
+            </div>
+            <button id="mixed-times-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Mixed Times Tables
+            </button>
+            <button id="back-from-times-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Back
+            </button>
+        </div>
+
+
+        <!-- Division Selection Screen -->
+        <div id="division-selection-screen" class="space-y-6 hidden">
+            <h2 class="text-2xl font-semibold text-white mb-4">Choose a Division Table:</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <button id="1-div-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 1
+                </button>
+                <button id="2-div-btn" class="bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 2
+                </button>
+                <button id="3-div-btn" class="bg-lime-500 hover:bg-lime-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 3
+                </button>
+                <button id="4-div-btn" class="bg-rose-500 hover:bg-rose-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 4
+                </button>
+                <button id="5-div-btn" class="bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 5
+                </button>
+                <button id="6-div-btn" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 6
+                </button>
+                <button id="7-div-btn" class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 7
+                </button>
+                <button id="8-div-btn" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 8
+                </button>
+                <button id="9-div-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 9
+                </button>
+                <button id="10-div-btn" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 10
+                </button>
+                <button id="11-div-btn" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 11
+                </button>
+                <button id="12-div-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division by 12
+                </button>
+            </div>
+            <button id="mixed-div-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Mixed Division
+            </button>
+            <button id="back-from-div-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Back
+            </button>
+        </div>
+        
+        <!-- Holly's Slay Math Selection Screen -->
+        <div id="holly-slay-selection-screen" class="space-y-6 hidden">
+            <h2 class="text-2xl font-semibold text-pink-400 text-glow mb-4">Choose a "Slay Math" Mode:</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                <button id="holly-slay-add-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Addition
+                </button>
+                <button id="holly-slay-sub-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Subtraction
+                </button>
+                <button id="holly-slay-times-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Times Tables
+                </button>
+                <button id="holly-slay-div-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Division
+                </button>
+            </div>
+            <!-- New button for Mixed All -->
+            <button id="holly-slay-mixed-all-btn" class="bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Mixed All
+            </button>
+            <button id="back-from-holly-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Back
+            </button>
+        </div>
+
+        <!-- Answers Display Screen -->
+        <div id="answers-display-screen" class="space-y-6 hidden">
+            <h2 id="answers-title" class="text-3xl font-semibold text-white mb-4"></h2>
+            <div id="answers-list" class="answers-grid">
+                <!-- Answers will be dynamically inserted here -->
+            </div>
+            <button id="back-from-answers-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Back
+            </button>
+        </div>
+
+        <!-- Game History Screen -->
+        <div id="game-history-screen" class="space-y-6 hidden">
+            <h2 class="text-3xl font-semibold text-fuchsia-400 text-glow mb-4">Game History</h2>
+            <div id="history-list" class="space-y-4 max-h-96 overflow-y-auto">
+                <!-- Game history will be dynamically inserted here -->
+            </div>
+            <button id="back-from-history-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none mt-4 w-full">
+                Back to Menu
+            </button>
+        </div>
+
+        <!-- Game Container -->
+        <div id="game-container" class="space-y-6 hidden">
+            <div id="question-display" class="text-4xl font-extrabold text-lime-300 bg-gray-800 p-6 rounded-xl shadow-inner border-4 border-lime-500 neon-glow">
+                Click Start to Play!
+            </div>
+            
+            <input type="text" id="answer-input" class="w-full text-center p-4 text-2xl border-4 border-lime-500 text-white bg-gray-800 rounded-lg focus:outline-none focus:border-lime-300 transition-colors" placeholder="Type your answer...">
+            
+            <div class="flex flex-col space-y-4">
+                <button id="submit-btn" class="bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Submit Answer
+                </button>
+                <!-- Hint button is now conditionally displayed -->
+                <button id="get-hint-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none hidden">
+                    ✨ Get a Hint
+                </button>
+                <button id="start-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                    Back to Menu
+                </button>
+            </div>
+            
+            <div id="message-area" class="text-xl font-semibold mt-4 h-8"></div>
+
+            <!-- New elements for hearts and timer -->
+            <div class="flex justify-between items-center text-xl font-bold mt-4 text-white">
+                <div class="flex items-center space-x-2">
+                    <span>Hearts:</span>
+                    <span id="hearts-display" class="text-rose-500 text-3xl text-glow"></span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <span>Time:</span>
+                    <span id="timer-display" class="text-lime-500 text-3xl text-glow"></span>
+                </div>
+            </div>
+
+            <div class="text-2xl font-bold text-white mt-4">
+                Score: <span id="score-display">0</span> / <span id="total-questions">0</span>
+            </div>
+        </div>
+        
+        <!-- Copyright and Credits -->
+        <p class="text-gray-400 text-sm mt-8">
+            &copy; 2025 GlowMath. All rights reserved. Made By Žan Zdešar
+        </p>
+    </div>
+    
+    <!-- Username Prompt Modal -->
+    <div id="username-modal" class="modal fixed inset-0 flex items-center justify-center p-4 hidden">
+        <div class="bg-gray-900 p-8 rounded-2xl shadow-2xl text-center border-4 border-fuchsia-500 neon-glow max-w-sm w-full space-y-6">
+            <h2 class="text-2xl font-bold text-white text-center">Welcome!</h2>
+            <p class="text-gray-400">Please enter your username to play.</p>
+            <input type="text" id="username-input" placeholder="Enter your name" class="w-full p-3 pl-4 rounded-xl border-2 border-gray-300 focus:outline-none focus:border-fuchsia-500 transition duration-200 text-gray-800">
+            <button id="save-username-btn" class="w-full bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-bold py-3 rounded-xl transition duration-300 transform hover:scale-105">
+                Start Playing
+            </button>
+        </div>
+    </div>
+
+    <!-- Admin Panel Login Modal -->
+    <div id="admin-login-modal" class="modal fixed inset-0 flex items-center justify-center p-4 hidden">
+        <div class="bg-gray-900 p-8 rounded-2xl shadow-2xl text-center border-4 border-purple-500 neon-glow max-w-sm w-full space-y-6">
+            <h2 class="text-2xl font-bold text-white text-center">Admin Login</h2>
+            <div class="relative">
+                <input type="password" id="admin-password-input" placeholder="Enter Admin Password" class="w-full p-3 pl-10 rounded-xl border-2 border-gray-300 focus:outline-none focus:border-purple-500 transition duration-200 text-gray-800">
+                <i class="fas fa-user-lock absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+            </div>
+            <button id="admin-login-btn" class="w-full bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 rounded-xl transition duration-300 transform hover:scale-105">
+                Log In
+            </button>
+            <p id="admin-login-message" class="text-red-500 text-center"></p>
+        </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="admin-panel" class="admin-panel-container flex flex-col space-y-6 text-white">
+        <div class="flex justify-between items-center">
+            <h2 class="text-2xl font-bold text-fuchsia-400 text-glow">Admin Panel</h2>
+            <button id="close-admin-btn" class="text-gray-400 hover:text-white transition-colors duration-200">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+
+        <div class="space-y-4 mt-6">
+            <!-- Hints Section -->
+            <div class="p-4 rounded-xl border border-gray-700 bg-gray-800">
+                <div class="flex items-center justify-between">
+                    <span class="text-lg">Enable Hints</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="hints-toggle" value="" class="sr-only peer" disabled>
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-fuchsia-300 dark:peer-focus:ring-fuchsia-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-fuchsia-600"></div>
+                    </label>
+                </div>
+                <div id="hints-password-section" class="mt-4 space-y-4">
+                    <input type="password" id="hints-password-input" placeholder="Enter password to enable hints" class="w-full p-3 rounded-xl border-2 border-gray-300 focus:outline-none focus:border-fuchsia-500 transition duration-200 text-gray-800">
+                    <p id="hints-password-message" class="text-red-400 text-sm"></p>
+                </div>
+            </div>
+
+            <!-- New: Sound Toggle -->
+            <div class="p-4 rounded-xl border border-gray-700 bg-gray-800">
+                <div class="flex items-center justify-between">
+                    <span class="text-lg">Enable Sound</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="sound-toggle" checked value="" class="sr-only peer">
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-fuchsia-300 dark:peer-focus:ring-fuchsia-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-fuchsia-600"></div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- New: Time Per Question Slider -->
+            <div class="p-4 rounded-xl border border-gray-700 bg-gray-800">
+                <h3 class="text-lg font-bold mb-2">Time Per Question (seconds)</h3>
+                <label for="time-per-question-slider" class="block text-sm text-gray-400 mb-1">Time Limit: <span id="time-per-question-val">10</span></label>
+                <input type="range" id="time-per-question-slider" min="5" max="60" value="10" step="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700">
+            </div>
+
+            <!-- New: Questions Per Game Slider -->
+            <div class="p-4 rounded-xl border border-gray-700 bg-gray-800">
+                <h3 class="text-lg font-bold mb-2">Questions Per Game</h3>
+                <label for="questions-per-game-slider" class="block text-sm text-gray-400 mb-1">Questions: <span id="questions-per-game-val">10</span></label>
+                <input type="range" id="questions-per-game-slider" min="5" max="50" value="10" step="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700">
+            </div>
+            
+            <!-- Other Admin Options could go here -->
+            <button id="back-from-admin-btn" class="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                <i class="fas fa-arrow-left mr-2"></i>Back to Main
+            </button>
+        </div>
+    </div>
+
+    <!-- Hint Modal -->
+    <div id="hint-modal" class="modal fixed inset-0 flex items-center justify-center p-4 hidden">
+        <div class="bg-gray-800 p-8 rounded-2xl shadow-2xl text-center border-4 border-indigo-500 neon-glow max-w-sm">
+            <h3 class="text-2xl font-bold text-indigo-400 text-glow mb-4">The Answer Is:</h3>
+            <p id="hint-text" class="text-lg text-white mb-6">
+                <!-- Answer will be inserted here -->
+            </p>
+            <button id="close-hint-modal-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-6 rounded-xl transition-transform transform hover:scale-105 active:scale-95 focus:outline-none">
+                Got It!
+            </button>
+        </div>
+    </div>
+    
+    <!-- Game Preparation Modal -->
+    <div id="game-prep-modal" class="modal fixed inset-0 flex items-center justify-center hidden">
+        <div class="bg-gray-800 p-8 rounded-2xl shadow-2xl text-center border-4 border-fuchsia-500 neon-glow max-w-lg w-full">
+            <h3 id="prep-modal-title" class="text-3xl font-bold text-fuchsia-400 text-glow mb-4"></h3>
+            <div id="prep-answers-list" class="answers-grid max-h-96 overflow-y-auto">
+                <!-- Answers will be dynamically inserted here -->
+            </div>
+            <p id="prep-timer" class="text-2xl font-bold text-lime-400 text-glow mt-6">Starting in 3...</p>
+        </div>
+    </div>
+
+    <!-- Holly's Slay Math Password Modal -->
+    <div id="holly-slay-password-modal" class="modal fixed inset-0 flex items-center justify-center hidden">
+        <div class="bg-gray-900 p-8 rounded-2xl shadow-2xl text-center border-4 border-pink-500 neon-glow max-w-sm w-full space-y-6">
+            <h2 class="text-2xl font-bold text-white text-center">Unlock Slay Math</h2>
+            <div class="relative">
+                <input type="password" id="holly-slay-password-input" placeholder="Enter Password" class="w-full p-3 pl-10 rounded-xl border-2 border-gray-300 focus:outline-none focus:border-pink-500 transition duration-200 text-gray-800">
+                <i class="fas fa-lock absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+            </div>
+            <button id="holly-slay-login-btn" class="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 rounded-xl transition duration-300 transform hover:scale-105">
+                Log In
+            </button>
+            <p id="holly-slay-login-message" class="text-red-500 text-center"></p>
+        </div>
+    </div>
+    
+    <!-- Full-screen feedback overlay -->
+    <div id="feedback-overlay" class="feedback-overlay">
+        <span id="feedback-symbol" class="text-white text-[18rem] sm:text-[24rem] drop-shadow-2xl opacity-75">
+            <!-- Checkmark or X will be added here -->
+        </span>
+    </div>
+
+    <!-- Game Over Screen/Modal -->
+    <div id="game-over-modal" class="modal fixed inset-0 flex items-center justify-center p-4 hidden">
+        <div class="bg-gray-900 p-8 rounded-2xl shadow-2xl text-center border-4 border-fuchsia-500 neon-glow max-w-sm w-full space-y-6">
+            <h2 class="text-3xl font-bold text-white text-center text-glow">Game Over!</h2>
+            <p id="final-score-display" class="text-5xl font-extrabold text-lime-400 text-glow"></p>
+            <p id="game-stats-display" class="text-md text-gray-400"></p>
+            <button id="return-to-menu-btn" class="w-full bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-bold py-3 rounded-xl transition duration-300 transform hover:scale-105">
+                Back to Menu
+            </button>
+        </div>
+    </div>
+</body>
+<script>
+    // Constants and state variables
+    var __app_id = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    var __firebase_config = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+    var __initial_auth_token = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+    
+    let db;
+    let auth;
+    let userId;
+    let userDisplayName = '';
+    
+    const publicCollectionPath = `/artifacts/${__app_id}/public/data`;
+    const userProfilesCollection = `${publicCollectionPath}/userProfiles`;
+    let userGameHistoryCollection; // This will be set after auth
+    
+    let currentProblem = {};
+    let currentScore = 0;
+    let questionsAnswered = 0;
+    let hearts = 3;
+    let questionTimer = 0;
+    let questionTimerInterval = null;
+    let gameActive = false;
+    let isHollySlayMode = false;
+    let isHintEnabled = false;
+    let currentGameMode = ''; // To store the mode for saving history
+    let gameStartTime = 0;
+
+    // The synth for sound effects
+    const synth = new Tone.Synth().toDestination();
+    let soundEnabled = true;
+
+    // Default number range for Mixed and Holly Slay modes
+    const MIXED_MIN_NUMBER = 1;
+    const MIXED_MAX_NUMBER = 100;
+    
+    // Default game settings
+    const DEFAULT_QUESTIONS_PER_GAME = 10;
+    const DEFAULT_TIME_PER_QUESTION = 10;
+    const SLAY_TIME_PER_QUESTION = 5;
+    const SLAY_QUESTIONS_PER_GAME = 20;
+
+    // Game settings from admin panel (will be updated by sliders)
+    let questionsPerGame = DEFAULT_QUESTIONS_PER_GAME;
+    let timePerQuestion = DEFAULT_TIME_PER_QUESTION;
+
+    // DOM elements
+    const mainGameWrapper = document.getElementById('main-game-wrapper');
+    const screens = {
+        mainMenu: document.getElementById('main-menu-screen'),
+        additionSelection: document.getElementById('addition-selection-screen'),
+        subtractionSelection: document.getElementById('subtraction-selection-screen'),
+        timesTableSelection: document.getElementById('times-table-selection-screen'),
+        divisionSelection: document.getElementById('division-selection-screen'),
+        hollySlaySelection: document.getElementById('holly-slay-selection-screen'),
+        game: document.getElementById('game-container'),
+        answersDisplay: document.getElementById('answers-display-screen'),
+        gameHistory: document.getElementById('game-history-screen')
+    };
+    const questionDisplay = document.getElementById('question-display');
+    const answerInput = document.getElementById('answer-input');
+    const messageArea = document.getElementById('message-area');
+    const scoreDisplay = document.getElementById('score-display');
+    const totalQuestionsDisplay = document.getElementById('total-questions');
+    const heartsDisplay = document.getElementById('hearts-display');
+    const timerDisplay = document.getElementById('timer-display');
+    const hintBtn = document.getElementById('get-hint-btn');
+    
+    const adminPanel = document.getElementById('admin-panel');
+    const adminLoginModal = document.getElementById('admin-login-modal');
+    const gamePrepModal = document.getElementById('game-prep-modal');
+    const hintModal = document.getElementById('hint-modal');
+    const hollySlayPasswordModal = document.getElementById('holly-slay-password-modal');
+    const usernameModal = document.getElementById('username-modal');
+    const usernameInput = document.getElementById('username-input');
+    const saveUsernameBtn = document.getElementById('save-username-btn');
+    const greetingDisplay = document.getElementById('greeting-display');
+    
+    const feedbackOverlay = document.getElementById('feedback-overlay');
+    const feedbackSymbol = document.getElementById('feedback-symbol');
+
+    const gameOverModal = document.getElementById('game-over-modal');
+    const finalScoreDisplay = document.getElementById('final-score-display');
+    const gameStatsDisplay = document.getElementById('game-stats-display');
+    
+    // New admin panel elements
+    const soundToggle = document.getElementById('sound-toggle');
+    const timePerQuestionSlider = document.getElementById('time-per-question-slider');
+    const timePerQuestionVal = document.getElementById('time-per-question-val');
+    const questionsPerGameSlider = document.getElementById('questions-per-game-slider');
+    const questionsPerGameVal = document.getElementById('questions-per-game-val');
+
+    // Function to show a specific screen and hide all others
+    function showScreen(screenId) {
+        Object.values(screens).forEach(screen => {
+            if (screen) {
+                screen.classList.add('hidden');
+            }
+        });
+        const screenToShow = screens[screenId];
+        if (screenToShow) {
+            screenToShow.classList.remove('hidden');
+        }
+    }
+
+    // Function to generate a new math problem
+    function generateProblem(operator, number, mode) {
+        let num1, num2;
+        let operators = ['+', '-', '*', '/']; // Holly Slay operators
+        let normalOperators = ['+', '-', '*'];
+
+        if (mode === 'mixed') {
+            num1 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+            num2 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+            operator = normalOperators[Math.floor(Math.random() * normalOperators.length)];
+        } else if (mode === 'holly-slay' || mode === 'holly-slay-mixed-all') {
+            // For Holly Slay modes, numbers are larger
+            if (mode === 'holly-slay-mixed-all') {
+                 operator = operators[Math.floor(Math.random() * operators.length)];
+            } else {
+                 // Use the operator passed into the function for specific modes
+                 operator = operator;
+            }
+
+            // Division is a special case to ensure integer results
+            if (operator === '/') {
+                num2 = Math.floor(Math.random() * 12) + 1;
+                num1 = num2 * (Math.floor(Math.random() * 12) + 1);
+            } else {
+                num1 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+                num2 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+            }
+        } else {
+            // Normal times table/division mode
+            num1 = Math.floor(Math.random() * 12) + 1;
+            if (number !== undefined && number !== null) {
+                num2 = number;
+            } else {
+                num2 = Math.floor(Math.random() * 12) + 1;
+            }
+        }
+
+        // Ensure num1 >= num2 for subtraction to avoid negative numbers
+        if (operator === '-' && num1 < num2) {
+            [num1, num2] = [num2, num1];
+        }
+
+        // Store the problem
+        currentProblem = { num1, num2, operator, mode };
+        questionDisplay.textContent = `${num1} ${operator} ${num2} = ?`;
+        answerInput.value = '';
+        messageArea.textContent = '';
+    }
+
+    // Function to play a success or failure sound
+    function playSound(isCorrect) {
+        if (!soundEnabled) return;
+        if (isCorrect) {
+            synth.triggerAttackRelease("C5", "8n");
+        } else {
+            synth.triggerAttackRelease("C3", "8n");
+        }
+    }
+
+    /**
+     * Shows the feedback overlay with the specified symbol and color.
+     * @param {string} symbol - The symbol to display (e.g., '✓' or '×').
+     * @param {string} colorClass - The Tailwind text and border color class (e.g., 'text-green-500').
+     */
+    function showFeedback(symbol, colorClass) {
+        feedbackSymbol.textContent = symbol;
+        feedbackSymbol.className = `text-[18rem] sm:text-[24rem] drop-shadow-2xl opacity-75 ${colorClass}`;
+        feedbackOverlay.classList.add('show');
+    }
+
+    /**
+     * Hides the feedback overlay.
+     */
+    function hideFeedback() {
+        feedbackOverlay.classList.remove('show');
+    }
+
+    // Function to check the user's answer
+    function checkAnswer() {
+        if (!gameActive) return;
+
+        const userAnswer = parseInt(answerInput.value, 10);
+        let correctAnswer;
+        try {
+            switch (currentProblem.operator) {
+                case '+':
+                    correctAnswer = currentProblem.num1 + currentProblem.num2;
+                    break;
+                case '-':
+                    correctAnswer = currentProblem.num1 - currentProblem.num2;
+                    break;
+                case '*':
+                    correctAnswer = currentProblem.num1 * currentProblem.num2;
+                    break;
+                case '/':
+                    correctAnswer = currentProblem.num1 / currentProblem.num2;
+                    break;
+            }
+        } catch (e) {
+            // Handle potential errors like division by zero, though unlikely with current logic
+            messageArea.textContent = "Error calculating answer.";
+            return;
+        }
+        
+        // Only increment questionsAnswered if an answer is submitted
+        questionsAnswered++;
+        
+        if (userAnswer === correctAnswer) {
+            currentScore++;
+            messageArea.textContent = 'Correct! 🎉';
+            messageArea.className = 'text-xl font-semibold mt-4 h-8 text-green-400 text-glow';
+            playSound(true);
+            showFeedback('✓', 'text-lime-500'); // Green checkmark
+            setTimeout(() => {
+                hideFeedback();
+                updateScoreAndHearts();
+                
+                if (questionsAnswered >= questionsPerGame) {
+                    endGame();
+                } else {
+                    generateProblem(currentProblem.operator, currentProblem.num2, currentProblem.mode);
+                    startNewQuestionTimer();
+                }
+            }, 1000);
+        } else {
+            messageArea.textContent = 'Incorrect! 😔';
+            messageArea.className = 'text-xl font-semibold mt-4 h-8 text-red-400 text-glow';
+            playSound(false);
+            hearts--;
+            updateScoreAndHearts();
+            showFeedback('×', 'text-red-500'); // Red X
+            setTimeout(() => {
+                hideFeedback();
+                answerInput.focus();
+            }, 1000);
+            if (hearts <= 0) {
+                endGame();
+            }
+        }
+    }
+    
+    // Function to show the answer as a hint
+    function showAnswerHint() {
+        let answer;
+        switch (currentProblem.operator) {
+            case '+': answer = currentProblem.num1 + currentProblem.num2; break;
+            case '-': answer = currentProblem.num1 - currentProblem.num2; break;
+            case '*': answer = currentProblem.num1 * currentProblem.num2; break;
+            case '/': answer = currentProblem.num1 / currentProblem.num2; break;
+        }
+
+        document.getElementById('hint-text').textContent = answer;
+        showModal(hintModal);
+    }
+
+    // Function to end the game
+    async function endGame() {
+        gameActive = false;
+        clearInterval(questionTimerInterval);
+        
+        // Save game history to Firestore
+        const duration = Math.floor((Date.now() - gameStartTime) / 1000);
+        try {
+            await addDoc(collection(db, userGameHistoryCollection), {
+                username: userDisplayName,
+                score: currentScore,
+                total: questionsAnswered,
+                mode: currentGameMode,
+                duration: duration,
+                timestamp: new Date()
+            });
+            console.log("Game history saved successfully!");
+        } catch (e) {
+            console.error("Error adding game history: ", e);
+        }
+
+        // Update the game over modal and show it
+        finalScoreDisplay.textContent = `${currentScore} / ${questionsAnswered}`;
+        gameStatsDisplay.textContent = `Game Mode: ${currentGameMode}\nTime: ${duration}s`;
+        showModal(gameOverModal);
+    }
+    
+    // Function to handle the start of a game mode
+    function startGame(modeName, operator, number, modeType) {
+        currentScore = 0;
+        questionsAnswered = 0;
+        hearts = 3;
+        currentGameMode = modeName;
+        gameStartTime = Date.now();
+
+        // Set game settings based on mode type
+        if (modeType.includes('holly-slay')) {
+            timePerQuestion = SLAY_TIME_PER_QUESTION;
+            questionsPerGame = SLAY_QUESTIONS_PER_GAME;
+        } else {
+            timePerQuestion = parseInt(timePerQuestionSlider.value);
+            questionsPerGame = parseInt(questionsPerGameSlider.value);
+        }
+
+        gameActive = true;
+        isHollySlayMode = modeType.includes('holly-slay');
+
+        // Show the hint button if hints are enabled for this session
+        hintBtn.classList.add('hidden');
+        if (isHintEnabled) {
+            hintBtn.classList.remove('hidden');
+        }
+
+        showScreen('game');
+        updateScoreAndHearts();
+        generateProblem(operator, number, modeType);
+        startNewQuestionTimer(); // Start the timer for the first question
+        answerInput.focus();
+    }
+    
+    function startNewQuestionTimer() {
+        if (questionTimerInterval) {
+            clearInterval(questionTimerInterval);
+        }
+        questionTimer = timePerQuestion;
+        timerDisplay.textContent = questionTimer;
+        questionTimerInterval = setInterval(() => {
+            questionTimer--;
+            timerDisplay.textContent = questionTimer;
+            if (questionTimer <= 0) {
+                clearInterval(questionTimerInterval);
+                hearts--;
+                updateScoreAndHearts();
+                if (hearts <= 0) {
+                    endGame();
+                } else {
+                    // Go to the next question if time runs out
+                    questionsAnswered++;
+                    if (questionsAnswered >= questionsPerGame) {
+                        endGame();
+                    } else {
+                        generateProblem(currentProblem.operator, currentProblem.num2, currentProblem.mode);
+                        startNewQuestionTimer();
+                    }
+                }
+            }
+        }, 1000);
+    }
+
+
+    // Function to update the score and hearts displays
+    function updateScoreAndHearts() {
+        scoreDisplay.textContent = currentScore;
+        totalQuestionsDisplay.textContent = questionsAnswered;
+        heartsDisplay.innerHTML = ''; // Clear existing hearts
+        for (let i = 0; i < hearts; i++) {
+            heartsDisplay.innerHTML += '<i class="fas fa-heart"></i>';
+        }
+    }
+
+    // Function to show a modal
+    function showModal(modalElement) {
+        modalElement.classList.remove('hidden');
+    }
+
+    // Function to hide a modal
+    function hideModal(modalElement) {
+        modalElement.classList.add('hidden');
+    }
+    
+    // --- Firebase Initialization and Authentication ---
+    async function initFirebaseAndAuth() {
+        try {
+            const app = initializeApp(__firebase_config);
+            auth = getAuth(app);
+            db = getFirestore(app);
+
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    userGameHistoryCollection = `/artifacts/${__app_id}/users/${userId}/gameHistory`;
+                    await checkAndPromptForUsername();
+                } else {
+                    const token = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                    if (token) {
+                        await signInWithCustomToken(auth, token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                }
+            });
+        } catch (error) {
+            console.error("Firebase authentication failed:", error);
+            // Fallback to showing main menu without Firebase
+            mainGameWrapper.classList.remove('hidden');
+            showScreen('mainMenu');
+        }
+    }
+
+    // --- Username Management ---
+    async function checkAndPromptForUsername() {
+        // IMPORTANT: Ensure db and userId are available before proceeding
+        if (!db || !userId) {
+            console.error("Firebase db or userId not available. Retrying...");
+            setTimeout(checkAndPromptForUsername, 500);
+            return;
+        }
+
+        const userProfileDocRef = doc(db, userProfilesCollection, userId);
+        try {
+            const docSnap = await getDoc(userProfileDocRef);
+            if (docSnap.exists() && docSnap.data().username) {
+                userDisplayName = docSnap.data().username;
+                greetingDisplay.textContent = `Welcome, ${userDisplayName}!`;
+                greetingDisplay.classList.remove('hidden');
+                mainGameWrapper.classList.remove('hidden');
+                showScreen('mainMenu');
+                hideModal(usernameModal);
+            } else {
+                showModal(usernameModal);
+            }
+        } catch(e) {
+            console.error("Error checking for username:", e);
+            // In case of error, show the main menu anyway to not block the user
+            mainGameWrapper.classList.remove('hidden');
+            showScreen('mainMenu');
+            hideModal(usernameModal);
+        }
+    }
+    
+    async function handleUsernameSubmit() {
+        const inputName = usernameInput.value.trim();
+        if (!inputName) {
+            // Provide feedback to the user if the input is empty
+            // Instead of an alert, we can use a message on the modal
+            return;
+        }
+
+        // IMPORTANT: Ensure db and userId are available before proceeding
+        if (!db || !userId) {
+            console.error("Firebase db or userId not available.");
+            return;
+        }
+        
+        const userProfileDocRef = doc(db, userProfilesCollection, userId);
+        try {
+            await setDoc(userProfileDocRef, { username: inputName });
+            userDisplayName = inputName;
+            hideModal(usernameModal);
+            greetingDisplay.textContent = `Welcome, ${userDisplayName}!`;
+            greetingDisplay.classList.remove('hidden');
+            mainGameWrapper.classList.remove('hidden');
+            showScreen('mainMenu');
+        } catch (e) {
+            console.error("Error saving username: ", e);
+            // Use a custom message box instead of alert
+            // For this example, we'll just log to console.
+        }
+    }
+
+    // --- Game History Management ---
+    async function fetchAndDisplayGameHistory() {
+        showScreen('gameHistory');
+        const historyList = document.getElementById('history-list');
+        historyList.innerHTML = '<p class="text-white text-center">Loading...</p>';
+        
+        if (!db || !userId) {
+            historyList.innerHTML = '<p class="text-red-400 text-center">Error: Not authenticated. Cannot load history.</p>';
+            return;
+        }
+        
+        try {
+            const q = query(collection(db, userGameHistoryCollection));
+            const querySnapshot = await getDocs(q);
+
+            historyList.innerHTML = ''; // Clear loading message
+
+            if (querySnapshot.empty) {
+                historyList.innerHTML = '<p class="text-gray-400 text-center">No games played yet. Go practice!</p>';
+                return;
+            }
+            
+            querySnapshot.forEach((doc) => {
+                const gameData = doc.data();
+                const historyItem = document.createElement('div');
+                historyItem.className = 'bg-gray-800 p-4 rounded-xl border border-gray-700 space-y-2';
+                
+                const scorePara = document.createElement('p');
+                scorePara.className = 'text-lg font-bold text-lime-400 text-glow';
+                scorePara.textContent = `Score: ${gameData.score} / ${gameData.total}`;
+                
+                const modePara = document.createElement('p');
+                modePara.className = 'text-md text-white';
+                modePara.textContent = `Mode: ${gameData.mode}`;
+                
+                const datePara = document.createElement('p');
+                datePara.className = 'text-sm text-gray-400';
+                const date = gameData.timestamp ? gameData.timestamp.toDate() : new Date();
+                datePara.textContent = `Date: ${date.toLocaleString()}`;
+                
+                historyItem.appendChild(scorePara);
+                historyItem.appendChild(modePara);
+                historyItem.appendChild(datePara);
+                
+                historyList.appendChild(historyItem);
+            });
+        } catch (e) {
+            console.error("Error fetching game history: ", e);
+            historyList.innerHTML = '<p class="text-red-400 text-center">Error loading history. Please try again.</p>';
+        }
+    }
+
+
+    // Event listeners
+    document.getElementById('submit-btn').addEventListener('click', checkAnswer);
+    answerInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            checkAnswer();
+        }
+    });
+    
+    saveUsernameBtn.addEventListener('click', handleUsernameSubmit);
+    usernameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            handleUsernameSubmit();
+        }
+    });
+
+    // Main menu buttons
+    document.getElementById('addition-main-btn').addEventListener('click', () => showScreen('additionSelection'));
+    document.getElementById('subtraction-main-btn').addEventListener('click', () => showScreen('subtractionSelection'));
+    document.getElementById('times-table-main-btn').addEventListener('click', () => showScreen('timesTableSelection'));
+    document.getElementById('division-main-btn').addEventListener('click', () => showScreen('divisionSelection'));
+    document.getElementById('game-history-btn').addEventListener('click', fetchAndDisplayGameHistory);
+    
+    // Back buttons
+    document.getElementById('start-btn').addEventListener('click', () => {
+      clearInterval(questionTimerInterval);
+      showScreen('mainMenu');
+    });
+    document.getElementById('back-from-add-btn').addEventListener('click', () => showScreen('mainMenu'));
+    document.getElementById('back-from-sub-btn').addEventListener('click', () => showScreen('mainMenu'));
+    document.getElementById('back-from-times-btn').addEventListener('click', () => showScreen('mainMenu'));
+    document.getElementById('back-from-div-btn').addEventListener('click', () => showScreen('mainMenu'));
+    document.getElementById('back-from-holly-btn').addEventListener('click', () => showScreen('mainMenu'));
+    document.getElementById('back-from-answers-btn').addEventListener('click', () => showScreen('mainMenu'));
+    document.getElementById('back-from-history-btn').addEventListener('click', () => showScreen('mainMenu'));
+    document.getElementById('return-to-menu-btn').addEventListener('click', () => { hideModal(gameOverModal); showScreen('mainMenu'); });
+    
+    // Game selection buttons
+    document.getElementById('mixed-add-btn').addEventListener('click', () => { showGamePrep('Mixed Addition', '+', null, 'mixed'); });
+    document.getElementById('mixed-sub-btn').addEventListener('click', () => { showGamePrep('Mixed Subtraction', '-', null, 'mixed'); });
+    document.getElementById('mixed-times-btn').addEventListener('click', () => { showGamePrep('Mixed Times Tables', '*', null, 'mixed'); });
+    document.getElementById('mixed-div-btn').addEventListener('click', () => { showGamePrep('Mixed Division', '/', null, 'mixed'); });
+
+    document.querySelectorAll('#addition-selection-screen button').forEach(button => {
+        if (button.id !== 'back-from-add-btn' && button.id !== 'mixed-add-btn') {
+            const number = parseInt(button.id.replace('add-', ''));
+            button.addEventListener('click', () => { showGamePrep(`Add ${number}`, '+', number, 'normal'); });
+        }
+    });
+    document.querySelectorAll('#subtraction-selection-screen button').forEach(button => {
+        if (button.id !== 'back-from-sub-btn' && button.id !== 'mixed-sub-btn') {
+            const number = parseInt(button.id.replace('sub-', ''));
+            button.addEventListener('click', () => { showGamePrep(`Subtract ${number}`, '-', number, 'normal'); });
+        }
+    });
+    document.querySelectorAll('#times-table-selection-screen button').forEach(button => {
+        if (button.id !== 'back-from-times-btn' && button.id !== 'mixed-times-btn') {
+            const number = parseInt(button.id.replace('-times-btn', ''));
+            button.addEventListener('click', () => { showGamePrep(`${number} Times Table`, '*', number, 'normal'); });
+        }
+        
+    });
+    document.querySelectorAll('#division-selection-screen button').forEach(button => {
+        if (button.id !== 'back-from-div-btn' && button.id !== 'mixed-div-btn') {
+            const number = parseInt(button.id.replace('-div-btn', ''));
+            button.addEventListener('click', () => { showGamePrep(`Division by ${number}`, '/', number, 'normal'); });
+        }
+    });
+    
+    // Hint button click
+    hintBtn.addEventListener('click', showAnswerHint);
+    document.getElementById('close-hint-modal-btn').addEventListener('click', () => hideModal(hintModal));
+
+    // Admin Panel Login and Logic
+    document.getElementById('toggle-admin-btn').addEventListener('click', () => {
+        showModal(adminLoginModal);
+    });
+    
+    document.getElementById('admin-login-btn').addEventListener('click', () => {
+        const password = document.getElementById('admin-password-input').value;
+        const message = document.getElementById('admin-login-message');
+        if (password === 'poop') {
+            hideModal(adminLoginModal);
+            adminPanel.classList.add('visible-panel');
+            message.textContent = '';
+        } else {
+            message.textContent = 'Incorrect password.';
+        }
+        document.getElementById('admin-password-input').value = '';
+    });
+
+    document.getElementById('close-admin-btn').addEventListener('click', () => {
+        adminPanel.classList.remove('visible-panel');
+    });
+
+    document.getElementById('back-from-admin-btn').addEventListener('click', () => {
+        adminPanel.classList.remove('visible-panel');
+    });
+
+    const hintsToggle = document.getElementById('hints-toggle');
+    const hintsPasswordSection = document.getElementById('hints-password-section');
+    const hintsPasswordInput = document.getElementById('hints-password-input');
+    const hintsPasswordMessage = document.getElementById('hints-password-message');
+
+    hintsPasswordInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            const password = hintsPasswordInput.value;
+            if (password === 'enable_hints') {
+                isHintEnabled = true;
+                hintsToggle.disabled = false;
+                hintsToggle.checked = true;
+                hintsPasswordMessage.textContent = 'Hints unlocked! ✨';
+                hintsPasswordMessage.classList.remove('text-red-400');
+                hintsPasswordMessage.classList.add('text-lime-400');
+                hintsPasswordSection.classList.add('hidden'); // Hide the input field
+            } else {
+                isHintEnabled = false;
+                hintsToggle.disabled = true;
+                hintsToggle.checked = false;
+                hintsPasswordMessage.textContent = 'Incorrect password.';
+                hintsPasswordMessage.classList.remove('text-lime-400');
+                hintsPasswordMessage.classList.add('text-red-400');
+            }
+        }
+    });
+    
+    // Holly's Slay Math and Admin
+    document.getElementById('holly-slay-btn-side').addEventListener('click', () => showModal(hollySlayPasswordModal));
+    document.getElementById('holly-slay-login-btn').addEventListener('click', () => {
+        const password = document.getElementById('holly-slay-password-input').value;
+        if (password === 'slay_slay') {
+            hideModal(hollySlayPasswordModal);
+            showScreen('hollySlaySelection');
+        } else {
+            document.getElementById('holly-slay-login-message').textContent = 'Incorrect password!';
+        }
+    });
+
+    document.getElementById('holly-slay-add-btn').addEventListener('click', () => showGamePrep('Slay Addition', '+', null, 'holly-slay'));
+    document.getElementById('holly-slay-sub-btn').addEventListener('click', () => showGamePrep('Slay Subtraction', '-', null, 'holly-slay'));
+    document.getElementById('holly-slay-times-btn').addEventListener('click', () => showGamePrep('Slay Times Tables', '*', null, 'holly-slay'));
+    document.getElementById('holly-slay-div-btn').addEventListener('click', () => showGamePrep('Slay Division', '/', null, 'holly-slay'));
+    document.getElementById('holly-slay-mixed-all-btn').addEventListener('click', () => showGamePrep('Slay Mixed All', null, null, 'holly-slay-mixed-all'));
+
+    // Admin panel slider listeners
+    timePerQuestionSlider.addEventListener('input', () => {
+        timePerQuestionVal.textContent = timePerQuestionSlider.value;
+    });
+    questionsPerGameSlider.addEventListener('input', () => {
+        questionsPerGameVal.textContent = questionsPerGameSlider.value;
+    });
+    soundToggle.addEventListener('change', (e) => {
+        soundEnabled = e.target.checked;
+    });
+
+    // Prepare and show the answers list for different modes
+    function showGamePrep(modeName, operator, number, modeType) {
+        document.getElementById('prep-modal-title').textContent = `GlowMath ${modeName}`;
+        const answersList = document.getElementById('prep-answers-list');
+        answersList.innerHTML = '';
+        
+        let problems = [];
+        let op;
+        if (modeType === 'normal') {
+            op = operator;
+            if (modeName.includes('Subtract')) {
+                // For subtraction, the first number should be larger
+                for (let i = 1; i <= 12; i++) {
+                    const num1 = number + i;
+                    problems.push(`${num1} ${op} ${number} = ${i}`);
+                }
+            } else if (modeName.includes('Division')) {
+                // For division, the first number must be a multiple
+                for (let i = 1; i <= 12; i++) {
+                    const num1 = number * i;
+                    problems.push(`${num1} ${op} ${number} = ${i}`);
+                }
+            } else {
+                for (let i = 1; i <= 12; i++) {
+                    problems.push(`${number} ${op} ${i} = ${eval(`${number} ${op} ${i}`)}`);
+                }
+            }
+        } else if (modeType === 'mixed' || modeType === 'holly-slay' || modeType === 'holly-slay-mixed-all') {
+            const numCount = 25; // A fixed number for preparation list display
+            const operators = ['+', '-', '*', '/'];
+            const normalOperators = ['+', '-', '*'];
+            for(let i = 0; i < numCount; i++) {
+                let num1, num2, answer, currentOp;
+                if (modeType === 'holly-slay') {
+                    // For specific holly-slay modes (add, sub, times, div)
+                    currentOp = operator;
+                    if (currentOp === '/') {
+                        num2 = Math.floor(Math.random() * 12) + 1;
+                        num1 = num2 * (Math.floor(Math.random() * 12) + 1);
+                    } else {
+                        num1 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+                        num2 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+                    }
+                } else if (modeType === 'holly-slay-mixed-all') {
+                    // For the new combined mixed mode
+                    currentOp = operators[Math.floor(Math.random() * operators.length)];
+                    if (currentOp === '/') {
+                        num2 = Math.floor(Math.random() * 12) + 1;
+                        num1 = num2 * (Math.floor(Math.random() * 12) + 1);
+                    } else {
+                        num1 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+                        num2 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+                    }
+                } else { // Mixed mode
+                    currentOp = normalOperators[Math.floor(Math.random() * normalOperators.length)];
+                    num1 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+                    num2 = Math.floor(Math.random() * (MIXED_MAX_NUMBER - MIXED_MIN_NUMBER + 1)) + MIXED_MIN_NUMBER;
+                }
+                
+                // Ensure num1 >= num2 for subtraction
+                if (currentOp === '-' && num1 < num2) {
+                    [num1, num2] = [num2, num1];
+                }
+
+                switch (currentOp) {
+                    case '+': answer = num1 + num2; break;
+                    case '-': answer = num1 - num2; break;
+                    case '*': answer = num1 * num2; break;
+                    case '/': answer = num1 / num2; break;
+                }
+                problems.push(`${num1} ${currentOp} ${num2} = ${answer}`);
+            }
+        }
+
+        problems.forEach(problem => {
+            const answerDiv = document.createElement('div');
+            answerDiv.className = 'bg-gray-700 p-3 rounded-lg text-white font-bold text-center';
+            answerDiv.textContent = problem;
+            answersList.appendChild(answerDiv);
+        });
+
+        // Countdown timer
+        let countdown = 3;
+        const prepTimer = document.getElementById('prep-timer');
+        prepTimer.textContent = `Starting in ${countdown}...`;
+
+        const countdownInterval = setInterval(() => {
+            countdown--;
+            if (countdown > 0) {
+                prepTimer.textContent = `Starting in ${countdown}...`;
+            } else {
+                clearInterval(countdownInterval);
+                hideModal(gamePrepModal);
+                // Corrected call to startGame to pass the correct parameters
+                startGame(modeName, operator, number, modeType);
+            }
+        }, 1000);
+
+        showModal(gamePrepModal);
+    }
+    
+    // Initial setup
+    window.onload = initFirebaseAndAuth;
+</script>
+</html>
