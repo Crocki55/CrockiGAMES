@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crrrrocki game</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            height: 100vh;
+            margin: 0;
+            background-color: #1a1a2e; /* Dark background for neon effect */
+            font-family: 'Inter', sans-serif;
+            color: #fff;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            background-color: #2c0e3a; /* Darker container background */
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
+            max-width: 90vw;
+            box-sizing: border-box;
+            position: relative;
+        }
+        
+        .main-menu {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 500px;
+            width: 800px;
+            background-color: #0d0617;
+            border-radius: 10px;
+            box-shadow: inset 0 0 10px #4d1566, 0 0 20px #8a2be2;
+            position: relative; /* Needed for emoji positioning */
+            overflow: hidden; /* To keep emojis inside */
+        }
+        
+        /* New emoji decoration container */
+        .emoji-decoration {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* Allows clicks to pass through to the buttons */
+            z-index: 0;
+        }
+        
+        /* Individual emojis positioning */
+        .emoji-decoration span {
+            position: absolute;
+            font-size: 2rem;
+            animation: float 5s infinite ease-in-out;
+            opacity: 0.7;
+        }
+        
+        .emoji-decoration span:nth-child(1) { top: 10%; left: 5%; animation-delay: 0s; }
+        .emoji-decoration span:nth-child(2) { top: 20%; right: 10%; animation-delay: 1s; }
+        .emoji-decoration span:nth-child(3) { bottom: 15%; left: 25%; animation-delay: 2s; }
+        .emoji-decoration span:nth-child(4) { bottom: 5%; right: 5%; animation-delay: 3s; }
+        .emoji-decoration span:nth-child(5) { top: 5%; right: 40%; animation-delay: 1.5s; }
+        .emoji-decoration span:nth-child(6) { bottom: 30%; left: 5%; animation-delay: 4s; }
+        .emoji-decoration span:nth-child(7) { top: 40%; left: 15%; animation-delay: 2.5s; }
+        .emoji-decoration span:nth-child(8) { bottom: 25%; right: 15%; animation-delay: 0.5s; }
+        
+        @keyframes float {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-10px) scale(1.1); }
+            100% { transform: translateY(0); }
+        }
+
+        .menu-title {
+            font-size: 3rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 5px;
+            color: #fff;
+            text-shadow: 0 0 5px #ff00ff, 0 0 10px #ff00ff, 0 0 15px #ff00ff, 0 0 20px #ff00ff, 0 0 25px #ff00ff;
+            margin-bottom: 40px;
+            position: relative; /* Bring title in front of emojis */
+            z-index: 1;
+        }
+        
+        .menu-button {
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(45deg, #0d0617, #2c0e3a);
+            border: 2px solid #ff00ff;
+            border-radius: 10px;
+            box-shadow: 0 0 5px #ff00ff, inset 0 0 5px #ff00ff;
+            cursor: pointer;
+            text-shadow: 0 0 5px #ff00ff;
+            transition: all 0.3s ease-in-out;
+            margin: 10px;
+            position: relative; /* Bring buttons in front of emojis */
+            z-index: 1;
+        }
+
+        .menu-button:hover {
+            background: linear-gradient(45deg, #ff00ff, #8a2be2);
+            box-shadow: 0 0 15px #ff00ff, inset 0 0 10px #ff00ff;
+            transform: scale(1.05);
+        }
+
+        canvas {
+            background-color: #87ceeb; /* Sky blue */
+            border: 5px solid #228b22; /* Forest green */
+            border-radius: 10px;
+            width: 100%;
+            height: auto;
+            max-width: 800px;
+            max-height: 500px;
+        }
+        
+        .hidden {
+            display: none;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .info {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 800px;
+            box-sizing: border-box;
+        }
+        
+        .lives-display {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #ff4500;
+        }
+
+        .hits-display {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #cc0000;
+        }
+
+        .shots-display {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #1a51a8;
+        }
+        
+        .copyright {
+            margin-top: 20px;
+            font-size: 0.8rem;
+            color: #aaa;
+        }
+
+        /* Custom Modal for messages instead of alert() */
+        .message-modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .how-to-play-modal .modal-content {
+            background-color: #16213e;
+            color: #e0e0e0;
+            text-align: left;
+            /* Fix for scrolling issue */
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        .how-to-play-modal .modal-content h2, .how-to-play-modal .modal-content h3 {
+            color: #e94560;
+            text-shadow: 0 0 5px #e94560;
+        }
+
+        .modal-content {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            max-width: 80%;
+            color: #333;
+        }
+
+        .modal-content h2 {
+            margin-top: 0;
+            color: #ff4500;
+        }
+
+        .modal-content p {
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+        }
+        
+        .modal-content ul {
+            padding-left: 20px;
+            margin-bottom: 1rem;
+        }
+
+        .modal-content button {
+            background: #ff4500;
+            color: #fff;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(135deg, #4caf50, #2e8b57);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
+            transition: transform 0.2s, box-shadow 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        button:active {
+            transform: translateY(0);
+            box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+<!-- Copyright &copy; 2025 Zan Zdesar. All Rights Reserved. -->
+<div class="game-container">
+    <!-- Main Menu -->
+    <div id="mainMenu" class="main-menu">
+        <!-- New emoji decoration container -->
+        <div class="emoji-decoration">
+            <span>👾</span>
+            <span>💩</span>
+            <span>✨</span>
+            <span>🎉</span>
+            <span>🚀</span>
+            <span>⭐</span>
+            <span>💥</span>
+            <span>🎮</span>
+        </div>
+        <h1 class="menu-title">Crrrrocki game</h1>
+        <button id="playButton" class="menu-button">Play Crrrocki 🎮</button>
+        <button id="howToPlayButton" class="menu-button">How To Play? 📖</button>
+        <button id="comingSoonButton" class="menu-button">New game coming soon 💩</button>
+    </div>
+
+    <!-- Game UI -->
+    <div id="gameUI" class="hidden">
+        <div class="info">
+            <div class="lives-display">Lives: <span id="lives">5</span></div>
+            <div class="score-display">Score: <span id="score">0</span></div>
+            <div id="hitsDisplay" class="hits-display" style="display: none;">Boss Health: <span id="bossHits">0</span>/25</div>
+            <div id="shotsDisplay" class="shots-display">Shots Left: <span id="shotsLeft">5</span></div>
+        </div>
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+        <div class="controls">
+            <button id="restartButton" style="display: none;">Restart Game</button>
+            <button id="menuButton">Menu</button>
+        </div>
+    </div>
+    
+    <!-- New copyright notice element -->
+    <div class="copyright">&copy; 2025 Zan Zdesar. All Rights Reserved.</div>
+</div>
+
+<div id="messageModal" class="message-modal">
+    <div class="modal-content">
+        <h2 id="modalTitle"></h2>
+        <p id="modalMessage"></p>
+        <button id="closeModal">OK</button>
+    </div>
+</div>
+
+<!-- New How To Play Modal -->
+<div id="howToPlayModal" class="message-modal how-to-play-modal">
+    <div class="modal-content">
+        <h2>How to Play</h2>
+        <p>There are 4 levels in Crrrocki. To progress, you must reach the end of each level.</p>
+        
+        <h3>Controls</h3>
+        <ul>
+            <li>**Move:** Use the **Arrow Keys** or **WASD** to move left and right.</li>
+            <li>**Jump:** Press the **Up Arrow** or **W** to jump. You can **double jump** by pressing the jump key twice.</li>
+            <li>**Shoot:** Press the **Down Arrow** or **S** to shoot.</li>
+        </ul>
+        
+        <h3>Level 1: Platforming</h3>
+        <p>This is an easy level where you just need to jump across platforms to get to the end. When you reach the end, you will be teleported to the next level.</p>
+
+        <h3>Level 2: The First Boss</h3>
+        <p>In this level, you must defeat the bad guy. You can only hurt him by jumping on his head. Watch out, because he will jump too, and platforms on the floor will randomly disappear, so you must be careful not to fall in!</p>
+        
+        <h3>Level 3: More Platforming</h3>
+        <p>You're in another easy level. Make your way across the platforms to reach the **red box**, which will take you to the next stage.</p>
+        
+        <h3>Level 4: Space and the Final Boss</h3>
+        <p>This level is set in space with **zero gravity**, allowing you to fly for a bit. The platforms move, so you need to be careful. To get to the final boss, you must touch the **yellow block**.</p>
+        
+        <h3>Final Boss Battle</h3>
+        <p>The boss can shoot 10 bullets at you and has a 4-second cooldown. You can shoot 5 bullets and also have a 4-second cooldown. You must defeat him to win the game!</p>
+
+        <button id="closeHowToPlayModal">Got it!</button>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+<script>
+    // Get the canvas element and its 2D drawing context
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Get UI elements
+    const mainMenu = document.getElementById('mainMenu');
+    const gameUI = document.getElementById('gameUI');
+    const playButton = document.getElementById('playButton');
+    const howToPlayButton = document.getElementById('howToPlayButton'); // New button
+    const comingSoonButton = document.getElementById('comingSoonButton');
+    const restartButton = document.getElementById('restartButton');
+    const menuButton = document.getElementById('menuButton');
+    const scoreDisplay = document.getElementById('score');
+    const livesDisplay = document.getElementById('lives');
+    const messageModal = document.getElementById('messageModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalMessage = document.getElementById('modalMessage');
+    const closeModalButton = document.getElementById('closeModal');
+    const howToPlayModal = document.getElementById('howToPlayModal'); // New modal
+    const closeHowToPlayModalButton = document.getElementById('closeHowToPlayModal'); // New modal button
+    const hitsDisplay = document.getElementById('hitsDisplay');
+    const bossHitsDisplay = document.getElementById('bossHits');
+    const shotsDisplay = document.getElementById('shotsDisplay');
+    const shotsLeftDisplay = document.getElementById('shotsLeft');
+
+    // --- Sound effects setup using Tone.js ---
+    const jumpSynth = new Tone.Synth({
+        oscillator: { type: "triangle" },
+        envelope: { attack: 0.005, decay: 0.1, sustain: 0.1, release: 0.1 }
+    }).toDestination();
+    
+    const coinSynth = new Tone.Synth({
+        oscillator: { type: "sine" },
+        envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.1 }
+    }).toDestination();
+
+    const shootSynth = new Tone.Synth({
+        oscillator: { type: "sawtooth" },
+        envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.05 }
+    }).toDestination();
+    
+    const hitSynth = new Tone.Synth({
+        oscillator: { type: "square" },
+        envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }
+    }).toDestination();
+
+    const gameOverSynth = new Tone.MembraneSynth().toDestination();
+    
+    const winSynth = new Tone.MetalSynth().toDestination();
+
+    // Game variables
+    let score = 0;
+    let isGameOver = false;
+    let isGameRunning = false;
+    let level = 1;
+    let currentGravity = 0.5;
+    let currentJumpForce = -10;
+    let canPlaySound = true; // New flag to debounce sounds
+    const soundDebounceTime = 50; // 50 milliseconds
+
+    // Constants
+    const PLAYER_PROJECTILE_SPEED = 10;
+    const PLAYER_COOLDOWN_TIME = 4000; // Updated to 4 seconds
+    const BOSS_BULLET_SPEED = 5;
+    const BOSS_VOLLEY_COUNT = 10;
+    const BOSS_COOLDOWN_TIME = 4000;
+    const BOSS_VOLLEY_DELAY = 500; // Delay between each 3-bullet volley
+
+    // Player object
+    const player = {
+        x: 50,
+        y: 0,
+        width: 30,
+        height: 30,
+        color: 'red',
+        velocity: { x: 0, y: 0 },
+        onGround: false,
+        lives: 5,
+        jumpsLeft: 2,
+        isShooting: false,
+        shotsLeft: 5,
+        isCoolingDown: false,
+        cooldownStartTime: 0,
+    };
+    
+    // Player projectile array
+    let playerProjectiles = [];
+
+    // Level 1 variables
+    let boss1 = {
+        x: -100,
+        y: -100,
+        width: 50,
+        height: 50,
+        color: '#1c3460',
+        velocity: { x: 2, y: 0 },
+        hits: 0,
+    };
+    let isBoss1Alive = false;
+    let bossJumpCooldown = 180;
+    const BOSS_JUMP_FORCE = -10;
+
+    // Game physics constants for standard levels
+    const NORMAL_GRAVITY = 0.5;
+    const NORMAL_JUMP_FORCE = -10;
+    const playerSpeed = 5;
+
+    // Physics constants for the surprise level
+    const MOON_GRAVITY = 0.1;
+    const MOON_JUMP_FORCE = -5;
+
+    // Level 3 Boss Variables
+    let boss2 = {
+        x: -200,
+        y: -200,
+        width: 100,
+        height: 100,
+        color: '#ff0000',
+        velocity: { x: 1.5, y: 0 },
+        hits: 0,
+        bullets: [],
+        lastVolleyTime: 0,
+        volleyCount: 0,
+        onBossTimer: 0,
+        tiltCooldown: 4500,
+        isCoolingDown: false,
+        cooldownStartTime: 0,
+    };
+    let isBoss2Alive = false;
+    let isBoss2Activated = false;
+    let rocks = [];
+
+    // Platforms
+    let platforms = [];
+    const PLATFORM_HEIGHT = 30;
+    const GROUND_Y = canvas.height - PLATFORM_HEIGHT;
+
+    // Coins
+    let coins = [];
+
+    // Keyboard input state
+    const keys = {
+        right: false,
+        left: false,
+        up: false,
+        down: false,
+    };
+
+    // Variables for dynamic platform logic in level 1
+    let isBoss1Activated = false;
+    let platformFallTimer = 420;
+    let fallingPlatform = null;
+
+    // --- Utility Functions ---
+
+    /**
+     * Resets all game variables and state to their initial values for level 1.
+     */
+    function resetGame() {
+        score = 0;
+        isGameOver = false;
+        isGameRunning = false;
+        level = 1;
+        canPlaySound = true;
+        
+        // Reset physics
+        currentGravity = NORMAL_GRAVITY;
+        currentJumpForce = NORMAL_JUMP_FORCE;
+        
+        // Reset Level 1 specific variables
+        boss1.hits = 0;
+        bossJumpCooldown = 180;
+        isBoss1Alive = false;
+        isBoss1Activated = false;
+        platformFallTimer = 420;
+        fallingPlatform = null;
+        boss1.x = -100;
+        boss1.y = -100;
+
+        // Reset Level 3 specific variables
+        boss2.hits = 0;
+        isBoss2Alive = false;
+        isBoss2Activated = false;
+        boss2.x = -200;
+        boss2.y = -200;
+        boss2.bullets = [];
+        rocks = [];
+        playerProjectiles = [];
+        boss2.volleyCount = 0;
+        boss2.lastVolleyTime = 0;
+        boss2.isCoolingDown = false;
+        boss2.cooldownStartTime = 0;
+
+        player.x = 50;
+        player.velocity.x = 0;
+        player.velocity.y = 0;
+        player.lives = 5;
+        player.color = 'red';
+        player.shotsLeft = 5;
+        player.isCoolingDown = false;
+        player.cooldownStartTime = 0;
+
+        // Init level 1
+        initLevel1();
+        
+        // Ensure player is correctly positioned on the first platform
+        player.y = platforms[0].y - player.height;
+        player.velocity.y = 0;
+        player.onGround = true;
+        player.jumpsLeft = 2;
+
+        updateScoreDisplay();
+        updateLivesDisplay();
+        updateBossHitsDisplay();
+        updateShotsLeftDisplay();
+        hitsDisplay.style.display = 'none';
+        shotsDisplay.style.display = 'none';
+        restartButton.style.display = 'none';
+    }
+
+    /**
+     * Initializes all game elements for level 1.
+     */
+    function initLevel1() {
+        canvas.style.backgroundColor = '#87ceeb';
+        
+        platforms = [
+            { x: 0, y: GROUND_Y, width: 100, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: false, isFalling: false, initialY: GROUND_Y, moving: false },
+            { x: 150, y: GROUND_Y - 50, width: 150, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: false, isFalling: false, initialY: GROUND_Y - 50, moving: false },
+            { x: 350, y: GROUND_Y - 100, width: 120, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: false, isFalling: false, initialY: GROUND_Y - 100, moving: false },
+            { x: 550, y: GROUND_Y - 50, width: 150, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: false, isFalling: false, initialY: GROUND_Y - 50, moving: false },
+            { x: 750, y: GROUND_Y, width: 50, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: true, isFalling: false, initialY: GROUND_Y, moving: false },
+        ];
+        
+        coins = [
+            { x: 50, y: GROUND_Y - 30, radius: 10, color: '#ffd700', collected: false },
+            { x: 225, y: GROUND_Y - 80, radius: 10, color: '#ffd700', collected: false },
+            { x: 410, y: GROUND_Y - 130, radius: 10, color: '#ffd700', collected: false },
+            { x: 625, y: GROUND_Y - 80, radius: 10, color: '#ffd700', collected: false },
+        ];
+    }
+    
+    /**
+     * Initializes all game elements for the winning screen.
+     */
+    function initLevel2() {
+        canvas.style.backgroundColor = '#87ceeb';
+        
+        player.x = 50;
+        player.y = 400;
+        player.velocity.x = 0;
+        player.velocity.y = 0;
+        player.onGround = false;
+        player.jumpsLeft = 2;
+        player.color = 'blue';
+        player.shotsLeft = 5;
+        player.isCoolingDown = false;
+        player.cooldownStartTime = 0;
+
+        platforms = [
+            { x: 0, y: GROUND_Y, width: 100, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: false, isFalling: false, initialY: GROUND_Y, moving: false },
+            { x: 150, y: GROUND_Y - 70, width: 80, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: false, isFalling: false, initialY: GROUND_Y - 70, moving: false },
+            { x: 300, y: GROUND_Y - 120, width: 150, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: false, isFalling: false, initialY: GROUND_Y - 120, moving: false },
+            { x: 500, y: GROUND_Y - 50, width: 100, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: false, isFalling: false, initialY: GROUND_Y - 50, moving: false },
+            { x: 650, y: GROUND_Y - 150, width: 80, height: PLATFORM_HEIGHT, color: '#228b22', isFinal: false, isFalling: false, initialY: GROUND_Y - 150, moving: false },
+            { x: 750, y: GROUND_Y, width: 50, height: PLATFORM_HEIGHT, color: '#ff0000', isFinal: true, isFalling: false, initialY: GROUND_Y, moving: false },
+        ];
+
+        coins = [
+            { x: 170, y: GROUND_Y - 100, radius: 10, color: '#ffd700', collected: false },
+            { x: 375, y: GROUND_Y - 150, radius: 10, color: '#ffd700', collected: false },
+            { x: 550, y: GROUND_Y - 80, radius: 10, color: '#ffd700', collected: false },
+            { x: 680, y: GROUND_Y - 180, radius: 10, color: '#ffd700', collected: false },
+        ];
+        
+        player.y = platforms[0].y - player.height;
+        player.onGround = true;
+        player.jumpsLeft = 2;
+
+        isBoss1Alive = false;
+        hitsDisplay.style.display = 'none';
+        shotsDisplay.style.display = 'none';
+    }
+
+    /**
+     * Initializes a surprise level with low gravity and the new boss fight.
+     */
+    function initLevel3() {
+        canvas.style.backgroundColor = '#000033';
+        
+        currentGravity = MOON_GRAVITY;
+        currentJumpForce = MOON_JUMP_FORCE;
+        
+        player.x = 50;
+        player.y = 400;
+        player.velocity.x = 0;
+        player.velocity.y = 0;
+        player.onGround = false;
+        player.jumpsLeft = 2;
+        player.color = '#ffffff';
+        player.shotsLeft = 5;
+        player.isCoolingDown = false;
+        player.cooldownStartTime = 0;
+        
+        platforms = [
+            { x: 0, y: GROUND_Y, width: 100, height: PLATFORM_HEIGHT, color: '#cccccc', isFinal: false, isFalling: false, initialY: GROUND_Y, moving: false },
+            { x: 150, y: GROUND_Y - 70, width: 80, height: PLATFORM_HEIGHT, color: '#aaaaaa', isFinal: false, isFalling: false, initialY: GROUND_Y - 70, moving: true, moveDirection: 1, moveSpeed: 1, leftBound: 150, rightBound: 300 },
+            { x: 400, y: GROUND_Y - 150, width: 100, height: PLATFORM_HEIGHT, color: '#aaaaaa', isFinal: false, isFalling: false, initialY: GROUND_Y - 150, moving: true, moveDirection: -1, moveSpeed: 1, leftBound: 350, rightBound: 500 },
+            { x: 600, y: GROUND_Y - 50, width: 120, height: PLATFORM_HEIGHT, color: '#aaaaaa', isFinal: false, isFalling: false, initialY: GROUND_Y - 50, moving: true, moveDirection: 1, moveSpeed: 1.5, leftBound: 550, rightBound: 700 },
+            { x: 750, y: GROUND_Y - 200, width: 50, height: PLATFORM_HEIGHT, color: '#ffcc00', isFinal: true, isFalling: false, initialY: GROUND_Y - 200, moving: false },
+        ];
+        
+        coins = [
+            { x: 200, y: GROUND_Y - 100, radius: 10, color: '#ffd700', collected: false },
+            { x: 450, y: GROUND_Y - 180, radius: 10, color: '#ffd700', collected: false },
+            { x: 650, y: GROUND_Y - 80, radius: 10, color: '#ffd700', collected: false },
+        ];
+        
+        player.y = platforms[0].y - player.height;
+        player.onGround = true;
+        player.jumpsLeft = 2;
+
+        isBoss1Alive = false;
+        isBoss2Alive = false;
+        isBoss2Activated = false;
+        boss2.hits = 0;
+        boss2.x = -200;
+        boss2.y = -200;
+        boss2.bullets = [];
+        rocks = [];
+        playerProjectiles = [];
+        hitsDisplay.style.display = 'none';
+        shotsDisplay.style.display = 'none';
+        boss2.volleyCount = 0;
+        boss2.lastVolleyTime = 0;
+        boss2.isCoolingDown = false;
+        boss2.cooldownStartTime = 0;
+    }
+    
+    /**
+     * Initializes all game elements for the winning screen.
+     */
+    function initLevel4() {
+        // This is actually the boss level, which is a continuation of level 3's logic
+        canvas.style.backgroundColor = '#000033';
+        
+        currentGravity = MOON_GRAVITY;
+        currentJumpForce = MOON_JUMP_FORCE;
+        
+        player.x = canvas.width / 2;
+        player.y = GROUND_Y - player.height;
+        player.velocity.x = 0;
+        player.velocity.y = 0;
+        player.onGround = true;
+        player.jumpsLeft = 2;
+        player.color = '#ffffff';
+        player.shotsLeft = 5;
+        player.isCoolingDown = false;
+        player.cooldownStartTime = 0;
+        
+        platforms = [
+            { x: 0, y: GROUND_Y, width: canvas.width, height: PLATFORM_HEIGHT, color: '#cccccc', isFinal: false, isFalling: false, initialY: GROUND_Y, moving: false }
+        ];
+
+        coins = [];
+        
+        isBoss1Alive = false;
+        isBoss2Alive = true;
+        isBoss2Activated = true;
+        boss2.hits = 0;
+        boss2.x = canvas.width / 2 - boss2.width / 2;
+        boss2.y = 50;
+        boss2.bullets = [];
+        rocks = [];
+        playerProjectiles = [];
+        hitsDisplay.style.display = 'block';
+        shotsDisplay.style.display = 'block';
+        boss2.volleyCount = 0;
+        boss2.lastVolleyTime = Date.now();
+        boss2.isCoolingDown = false;
+        boss2.cooldownStartTime = 0;
+    }
+
+    /**
+     * Plays a sound with a debounce to prevent timing errors.
+     * @param {Tone.Synth} synth The synth to play.
+     * @param {string} note The note to play.
+     * @param {string} duration The duration of the note.
+     */
+    function playSound(synth, note, duration) {
+        if (canPlaySound) {
+            canPlaySound = false;
+            synth.triggerAttackRelease(note, duration);
+            setTimeout(() => {
+                canPlaySound = true;
+            }, soundDebounceTime);
+        }
+    }
+    
+    /**
+     * Checks for a collision between two rectangles.
+     */
+    function checkCollision(rect1, rect2) {
+        return rect1.x < rect2.x + rect2.width &&
+               rect1.x + rect1.width > rect2.x &&
+               rect1.y < rect2.y + rect2.height &&
+               rect1.y + rect1.height > rect2.y;
+    }
+    
+    /**
+     * Shows a custom modal with a title and message.
+     */
+    function showMessageModal(title, message) {
+        modalTitle.textContent = title;
+        modalMessage.textContent = message;
+        messageModal.style.display = 'flex';
+        
+        if (isGameOver) {
+            restartButton.style.display = 'block';
+            
+            // Play sound effects for win/loss
+            if (title.includes("Victory!")) {
+                winSynth.triggerAttackRelease("C4", "8n");
+            } else {
+                gameOverSynth.triggerAttackRelease("C1", "8n");
+            }
+        }
+    }
+    
+    /**
+     * Handles the specific modal for the "Coming Soon" button.
+     */
+    function showComingSoonModal() {
+        modalTitle.textContent = "New Game Coming Soon!";
+        modalMessage.textContent = "Please wait until the game has come out. For now, play the Crrrocki game!";
+        messageModal.style.display = 'flex';
+    }
+    
+    /**
+     * Shows the "How to Play" modal.
+     */
+    function showHowToPlayModal() {
+        howToPlayModal.style.display = 'flex';
+    }
+
+
+    // --- Drawing Functions ---
+    
+    /**
+     * Draws the player character.
+     */
+    function drawPlayer() {
+        ctx.beginPath();
+        ctx.arc(player.x + player.width / 2, player.y + player.height / 2, player.width / 2, 0, Math.PI * 2);
+        ctx.fillStyle = player.color;
+        ctx.fill();
+        ctx.closePath();
+    }
+    
+    /**
+     * Draws the Level 1 boss.
+     */
+    function drawStitchBoss(boss) {
+        const headWidth = boss.width;
+        const headHeight = boss.height * 0.7;
+        const eyeSize = 5;
+        const eyeOffset = 15;
+
+        ctx.fillStyle = '#1c3460';
+        ctx.beginPath();
+        ctx.moveTo(boss.x, boss.y + headHeight);
+        ctx.bezierCurveTo(boss.x - 10, boss.y + headHeight, boss.x - 10, boss.y, boss.x, boss.y);
+        ctx.lineTo(boss.x + headWidth, boss.y);
+        ctx.bezierCurveTo(boss.x + headWidth + 10, boss.y, boss.x + headWidth + 10, boss.y + headHeight, boss.x + headWidth, boss.y + headHeight);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#1c3460';
+        ctx.beginPath();
+        ctx.moveTo(boss.x, boss.y);
+        ctx.lineTo(boss.x - 10, boss.y - 30);
+        ctx.lineTo(boss.x + 10, boss.y - 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(boss.x + headWidth, boss.y);
+        ctx.lineTo(boss.x + headWidth + 10, boss.y - 30);
+        ctx.lineTo(boss.x + headWidth - 10, boss.y - 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffb6c1';
+        ctx.beginPath();
+        ctx.moveTo(boss.x + 2, boss.y);
+        ctx.lineTo(boss.x - 8, boss.y - 28);
+        ctx.lineTo(boss.x + 8, boss.y - 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(boss.x + headWidth - 2, boss.y);
+        ctx.lineTo(boss.x + headWidth + 8, boss.y - 28);
+        ctx.lineTo(boss.x + headWidth - 8, boss.y - 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(boss.x + eyeOffset, boss.y + headHeight / 3, eyeSize, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(boss.x + headWidth - eyeOffset, boss.y + headHeight / 3, eyeSize, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.arc(boss.x + eyeOffset, boss.y + headHeight / 3, eyeSize / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(boss.x + headWidth - eyeOffset, boss.y + headHeight / 3, eyeSize / 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.arc(boss.x + headWidth / 2, boss.y + headHeight / 2.5, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        const healthBarWidth = boss.width;
+        const healthBarHeight = 5;
+        const healthBarX = boss.x;
+        const healthBarY = boss.y - 15;
+        let currentHealthWidth = (boss.hits / 5) * healthBarWidth;
+
+        ctx.fillStyle = 'red';
+        ctx.fillRect(healthBarX, healthBarY, healthBarWidth, healthBarHeight);
+
+        ctx.fillStyle = 'lime';
+        ctx.fillRect(healthBarX, healthBarY, currentHealthWidth, healthBarHeight);
+    }
+
+    /**
+     * Draws the Level 3 boss with a gun.
+     */
+    function drawBoss2(boss) {
+        ctx.fillStyle = boss.color;
+        ctx.fillRect(boss.x, boss.y, boss.width, boss.height);
+        
+        // Draw the "guns" on the boss
+        ctx.fillStyle = '#555555';
+        ctx.fillRect(boss.x - 10, boss.y + 40, 10, 10);
+        ctx.fillRect(boss.x + boss.width, boss.y + 40, 10, 10);
+        
+        // Draw boss health (hits counter)
+        const healthBarWidth = boss.width;
+        const healthBarHeight = 5;
+        const healthBarX = boss.x;
+        const healthBarY = boss.y - 10;
+        let currentHealthWidth = (25 - boss.hits) / 25 * healthBarWidth;
+
+        ctx.fillStyle = 'red';
+        ctx.fillRect(healthBarX, healthBarY, healthBarWidth, healthBarHeight);
+
+        ctx.fillStyle = 'lime';
+        ctx.fillRect(healthBarX, healthBarY, currentHealthWidth, healthBarHeight);
+    }
+
+    /**
+     * Draws a bullet on the canvas.
+     */
+    function drawBullet(bullet) {
+        ctx.beginPath();
+        ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
+        ctx.fillStyle = bullet.color;
+        ctx.fill();
+        ctx.closePath();
+    }
+    
+    /**
+     * Draws a rock on the canvas.
+     */
+    function drawRock(rock) {
+        ctx.beginPath();
+        ctx.arc(rock.x, rock.y, rock.radius, 0, Math.PI * 2);
+        ctx.fillStyle = rock.color;
+        ctx.fill();
+        ctx.closePath();
+    }
+    
+    /**
+     * Draws a player projectile on the canvas.
+     */
+    function drawPlayerProjectile(projectile) {
+        ctx.fillStyle = '#ffcc00';
+        ctx.fillRect(projectile.x, projectile.y, projectile.width, projectile.height);
+    }
+
+    /**
+     * Draws all platforms on the canvas.
+     */
+    function drawPlatforms() {
+        platforms.forEach(platform => {
+            if (!platform.isFalling) {
+                ctx.fillStyle = platform.color;
+                ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+            }
+        });
+    }
+
+    /**
+     * Draws all coins on the canvas.
+     */
+    function drawCoins() {
+        coins.forEach(coin => {
+            if (!coin.collected) {
+                ctx.beginPath();
+                ctx.arc(coin.x, coin.y, coin.radius, 0, Math.PI * 2);
+                ctx.fillStyle = coin.color;
+                ctx.fill();
+                ctx.closePath();
+            }
+        });
+    }
+    
+    /**
+     * Updates the player's lives display.
+     */
+    function updateLivesDisplay() {
+        livesDisplay.textContent = player.lives;
+    }
+
+    /**
+     * Updates the current score.
+     */
+    function updateScoreDisplay() {
+        scoreDisplay.textContent = score;
+    }
+    
+    /**
+     * Updates the boss hits counter in the UI.
+     */
+    function updateBossHitsDisplay() {
+        if(level === 2) {
+            bossHitsDisplay.textContent = `${boss1.hits}/5`;
+        } else if (level === 4) {
+            bossHitsDisplay.textContent = `${boss2.hits}/25`;
+        }
+    }
+
+    /**
+     * Updates the shots left counter in the UI.
+     */
+    function updateShotsLeftDisplay() {
+        if (player.isCoolingDown) {
+             const timeRemaining = Math.ceil((player.cooldownStartTime + PLAYER_COOLDOWN_TIME - Date.now()) / 1000);
+             shotsLeftDisplay.textContent = `Reloading: ${timeRemaining}s`;
+        } else {
+             shotsLeftDisplay.textContent = player.shotsLeft;
+        }
+    }
+
+
+    // --- Game Logic ---
+
+    /**
+     * Updates the game state in each frame for Level 1.
+     */
+    function updateLevel1() {
+        player.onGround = false;
+        
+        // Apply gravity and update position
+        player.velocity.y += currentGravity;
+        player.x += player.velocity.x;
+        player.y += player.velocity.y;
+
+        // Apply horizontal movement
+        if (keys.right) {
+            player.x += playerSpeed;
+        }
+        if (keys.left) {
+            player.x -= playerSpeed;
+        }
+
+        // Keep player and boss within horizontal bounds
+        if (player.x < 0) player.x = 0;
+        if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+        
+        // Check for collisions with platforms
+        platforms.forEach(platform => {
+            if (!platform.isFalling && checkCollision(player, platform)) {
+                if (player.velocity.y > 0) {
+                    player.y = platform.y - player.height;
+                    player.velocity.y = 0;
+                    player.onGround = true;
+                }
+            }
+        });
+        
+        // Check for collision with coins
+        coins.forEach(coin => {
+            if (!coin.collected && Math.hypot(player.x + player.width / 2 - coin.x, player.y + player.height / 2 - coin.y) < player.width / 2 + coin.radius) {
+                coin.collected = true;
+                score += 100;
+                updateScoreDisplay();
+                playSound(coinSynth, "C5", "8n");
+            }
+        });
+        
+        const finalPlatform = platforms.find(p => p.isFinal);
+        if (finalPlatform && player.x + player.width > finalPlatform.x) {
+            level = 2;
+            initLevel2();
+        }
+        
+        // Check for game over (falling off the bottom of the screen)
+        if (player.y > canvas.height) {
+            player.lives--;
+            updateLivesDisplay();
+            playSound(hitSynth, "F2", "8n");
+            if (player.lives <= 0) {
+                isGameOver = true;
+                isGameRunning = false;
+                showMessageModal("WHAT IS WRONG with YOU", `your score is ONLY ${score}`);
+            } else {
+                player.x = 50;
+                player.y = 400;
+                player.velocity.x = 0;
+                player.velocity.y = 0;
+            }
+        }
+    }
+    
+    /**
+     * Updates the game state in each frame for Level 2 (Boss fight 1).
+     */
+    function updateLevel2() {
+        player.onGround = false;
+        
+        // Boss activation
+        if (!isBoss1Activated) {
+            isBoss1Activated = true;
+            isBoss1Alive = true;
+            boss1.x = canvas.width / 2;
+            boss1.y = GROUND_Y - boss1.height;
+            boss1.velocity.x = 2;
+            
+            const platformWidth = 50;
+            const arenaPlatforms = [];
+            for (let i = 0; i < canvas.width / platformWidth; i++) {
+                arenaPlatforms.push({
+                    x: i * platformWidth,
+                    y: GROUND_Y,
+                    width: platformWidth,
+                    height: PLATFORM_HEIGHT,
+                    color: '#228b22',
+                    isFinal: false,
+                    isFalling: false,
+                    initialY: GROUND_Y,
+                    moving: false
+                });
+            }
+            platforms = arenaPlatforms;
+
+            hitsDisplay.style.display = 'block';
+            shotsDisplay.style.display = 'none';
+            updateBossHitsDisplay();
+            coins = [];
+        }
+
+        // Apply gravity and update position
+        player.velocity.y += currentGravity;
+        if (isBoss1Alive) {
+            boss1.velocity.y += currentGravity;
+        }
+
+        player.x += player.velocity.x;
+        player.y += player.velocity.y;
+        if (isBoss1Alive) {
+            boss1.x += boss1.velocity.x;
+            boss1.y += boss1.velocity.y;
+        }
+
+        // Apply horizontal movement
+        if (keys.right) {
+            player.x += playerSpeed;
+        }
+        if (keys.left) {
+            player.x -= playerSpeed;
+        }
+
+        // Keep player and boss within horizontal bounds
+        if (player.x < 0) player.x = 0;
+        if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+        if (isBoss1Alive) {
+            if (boss1.x < 0 || boss1.x + boss1.width > canvas.width) {
+                boss1.velocity.x *= -1;
+            }
+        }
+        
+        // Check for collisions with platforms
+        platforms.forEach(platform => {
+            if (!platform.isFalling && checkCollision(player, platform)) {
+                if (player.velocity.y > 0) {
+                    player.y = platform.y - player.height;
+                    player.velocity.y = 0;
+                    player.onGround = true;
+                }
+            }
+            if (isBoss1Alive && !platform.isFalling && checkCollision(boss1, platform)) {
+                if (boss1.velocity.y > 0) {
+                    boss1.y = platform.y - boss1.height;
+                    boss1.velocity.y = 0;
+                }
+            }
+        });
+        
+        // Boss jumping logic (Level 1)
+        if (isBoss1Alive) {
+            bossJumpCooldown--;
+            if (bossJumpCooldown <= 0 && boss1.y >= GROUND_Y - boss1.height) {
+                boss1.velocity.y = BOSS_JUMP_FORCE;
+                bossJumpCooldown = 180;
+            }
+        }
+
+        // Platform falling and reappearing logic
+        if (isBoss1Activated) {
+             platformFallTimer--;
+             if (platformFallTimer <= 0) {
+                 platformFallTimer = 420;
+                 if (fallingPlatform) {
+                     fallingPlatform.isFalling = false;
+                     fallingPlatform = null;
+                 }
+                 
+                 let nonFallingPlatforms = platforms.filter(p => !p.isFalling);
+                 if (nonFallingPlatforms.length > 0) {
+                     let randomIndex = Math.floor(Math.random() * nonFallingPlatforms.length);
+                     fallingPlatform = nonFallingPlatforms[randomIndex];
+                     fallingPlatform.isFalling = true;
+                     
+                     setTimeout(() => {
+                         if (fallingPlatform) {
+                             fallingPlatform.isFalling = false;
+                             fallingPlatform = null;
+                         }
+                     }, 3000);
+                 }
+             }
+        }
+
+        // Check for collision between player and boss
+        if (isBoss1Alive && checkCollision(player, boss1)) {
+            // Player jumps on boss's head
+            if (player.velocity.y > 0 && player.y + player.height < boss1.y + boss1.height / 2) {
+                player.velocity.y = currentJumpForce;
+                boss1.hits++;
+                updateBossHitsDisplay();
+                playSound(hitSynth, "E4", "8n");
+                if (boss1.hits >= 5) {
+                    isBoss1Alive = false;
+                    hitsDisplay.style.display = 'none';
+                    shotsDisplay.style.display = 'none';
+                    level = 3;
+                    initLevel3();
+                }
+            } else {
+                // Player hits boss from the side
+                player.lives--;
+                updateLivesDisplay();
+                playSound(hitSynth, "F2", "8n");
+                if (player.lives <= 0) {
+                    isGameOver = true;
+                    isGameRunning = false;
+                    showMessageModal("WHAT IS WRONG with YOU", `your score is ONLY ${score}`);
+                } else {
+                    player.x += (player.x > boss1.x) ? 50 : -50;
+                }
+            }
+        }
+        
+        // Check for game over (falling off the bottom of the screen)
+        if (player.y > canvas.height) {
+            player.lives--;
+            updateLivesDisplay();
+            playSound(hitSynth, "F2", "8n");
+            if (player.lives <= 0) {
+                isGameOver = true;
+                isGameRunning = false;
+                showMessageModal("WHAT IS WRONG with YOU", `your score is ONLY ${score}`);
+            } else {
+                player.x = 50;
+                player.y = 400;
+                player.velocity.x = 0;
+                player.velocity.y = 0;
+            }
+        }
+    }
+
+    /**
+     * Updates the game state in each frame for Level 3 (second platforming level).
+     */
+    function updateLevel3() {
+        player.velocity.y += currentGravity;
+        player.x += player.velocity.x;
+        player.y += player.velocity.y;
+        
+        player.onGround = false;
+
+        // Logic for moving platforms
+        platforms.forEach(platform => {
+            if (platform.moving) {
+                platform.x += platform.moveSpeed * platform.moveDirection;
+                // Reverse direction if platform hits a boundary
+                if (platform.x <= platform.leftBound || platform.x + platform.width >= platform.rightBound) {
+                    platform.moveDirection *= -1;
+                }
+                
+                // If the player is on this moving platform, move the player with it
+                if (checkCollision(player, platform) && player.velocity.y === 0) {
+                    player.x += platform.moveSpeed * platform.moveDirection;
+                }
+            }
+        });
+
+        if (keys.right) {
+            player.x += playerSpeed;
+        }
+        if (keys.left) {
+            player.x -= playerSpeed;
+        }
+
+        if (player.x < 0) player.x = 0;
+        if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+        platforms.forEach(platform => {
+            if (checkCollision(player, platform)) {
+                if (player.velocity.y > 0) {
+                    player.y = platform.y - player.height;
+                    player.velocity.y = 0;
+                    player.onGround = true;
+                    player.jumpsLeft = 2;
+                }
+            }
+        });
+
+        const finalPlatform = platforms.find(p => p.isFinal);
+        if (finalPlatform && player.x + player.width > finalPlatform.x) {
+            level = 4;
+            isBoss2Activated = false;
+            isBoss2Alive = false;
+            initLevel4();
+        }
+
+        coins.forEach(coin => {
+            if (!coin.collected && Math.hypot(player.x + player.width / 2 - coin.x, player.y + player.height / 2 - coin.y) < player.width / 2 + coin.radius) {
+                coin.collected = true;
+                score += 100;
+                updateScoreDisplay();
+                playSound(coinSynth, "C5", "8n");
+            }
+        });
+
+        if (player.y > canvas.height) {
+            player.lives--;
+            updateLivesDisplay();
+            playSound(hitSynth, "F2", "8n");
+            if (player.lives <= 0) {
+                isGameOver = true;
+                isGameRunning = false;
+                showMessageModal("WHAT IS WRONG with YOU", `your score is ONLY ${score}`);
+            } else {
+                player.x = 50;
+                player.y = 400;
+                player.velocity.x = 0;
+                player.velocity.y = 0;
+            }
+        }
+    }
+
+    /**
+     * Updates the game state in each frame for Level 4 (Space boss fight).
+     */
+    function updateLevel4() {
+        // Update player shots cooldown timer
+        if (player.isCoolingDown && (Date.now() - player.cooldownStartTime) > PLAYER_COOLDOWN_TIME) {
+            player.isCoolingDown = false;
+            player.shotsLeft = 5;
+        }
+
+        // Update boss shots cooldown timer
+        if (isBoss2Alive && boss2.isCoolingDown && (Date.now() - boss2.cooldownStartTime) > BOSS_COOLDOWN_TIME) {
+            boss2.isCoolingDown = false;
+        }
+
+        updateShotsLeftDisplay();
+
+        // Reset onGround flag
+        player.onGround = false;
+        
+        // Apply gravity and update position
+        player.velocity.y += currentGravity;
+        player.x += player.velocity.x;
+        player.y += player.velocity.y;
+
+        // Logic for moving platforms
+        platforms.forEach(platform => {
+            if (platform.moving) {
+                platform.x += platform.moveSpeed * platform.moveDirection;
+                // Reverse direction if platform hits a boundary
+                if (platform.x <= platform.leftBound || platform.x + platform.width >= platform.rightBound) {
+                    platform.moveDirection *= -1;
+                }
+                
+                // If the player is on this moving platform, move the player with it
+                if (checkCollision(player, platform) && player.velocity.y === 0) {
+                    player.x += platform.moveSpeed * platform.moveDirection;
+                }
+            }
+        });
+
+        // Apply horizontal movement
+        if (keys.right) player.x += playerSpeed;
+        if (keys.left) player.x -= playerSpeed;
+
+        // Keep player within bounds
+        if (player.x < 0) player.x = 0;
+        if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+        
+        // Check for collisions with platforms
+        platforms.forEach(platform => {
+            if (checkCollision(player, platform)) {
+                if (player.velocity.y > 0) {
+                    player.y = platform.y - player.height;
+                    player.velocity.y = 0;
+                    player.onGround = true;
+                    player.jumpsLeft = 2;
+                }
+            }
+        });
+
+        // Player shooting logic with cooldown
+        if (isGameRunning && isBoss2Alive && keys.down && !player.isShooting && !player.isCoolingDown) {
+            if (player.shotsLeft > 0) {
+                const playerCenterX = player.x + player.width / 2;
+                const playerCenterY = player.y + player.height / 2;
+                const bossCenterX = boss2.x + boss2.width / 2;
+                const bossCenterY = boss2.y + boss2.height / 2;
+
+                let dx = bossCenterX - playerCenterX;
+                let dy = bossCenterY - playerCenterY;
+
+                const missFactor = 0.2;
+                dx += (Math.random() - 0.5) * boss2.width * missFactor;
+                dy += (Math.random() - 0.5) * boss2.height * missFactor;
+
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const vx = (dx / distance) * PLAYER_PROJECTILE_SPEED;
+                const vy = (dy / distance) * PLAYER_PROJECTILE_SPEED;
+
+                playerProjectiles.push({
+                    x: playerCenterX,
+                    y: playerCenterY,
+                    width: 15,
+                    height: 5,
+                    color: '#ffcc00',
+                    velocity: { x: vx, y: vy }
+                });
+
+                player.shotsLeft--;
+                if (player.shotsLeft === 0) {
+                    player.isCoolingDown = true;
+                    player.cooldownStartTime = Date.now();
+                }
+
+                player.isShooting = true;
+                playSound(shootSynth, "G4", "16n");
+            }
+        } else if (!keys.down) {
+            player.isShooting = false;
+        }
+
+        // Update and draw player projectiles
+        playerProjectiles.forEach((projectile, index) => {
+            projectile.x += projectile.velocity.x;
+            projectile.y += projectile.velocity.y;
+
+            // Check for collision with boss
+            if (isBoss2Alive && checkCollision(projectile, boss2)) {
+                boss2.hits++;
+                updateBossHitsDisplay();
+                playSound(hitSynth, "E4", "8n");
+                playerProjectiles.splice(index, 1);
+                if (boss2.hits >= 25) {
+                    isBoss2Alive = false;
+                    hitsDisplay.style.display = 'none';
+                    shotsDisplay.style.display = 'none';
+                    isGameOver = true;
+                    isGameRunning = false;
+                    showMessageModal("Victory!", `good job you big fat goat`);
+                }
+            }
+
+            if (projectile.x > canvas.width || projectile.x < 0 || projectile.y > canvas.height || projectile.y < 0) {
+                playerProjectiles.splice(index, 1);
+            }
+        });
+
+
+        // --- Boss Logic (Level 4) ---
+        if (isBoss2Alive) {
+            // Boss movement
+            boss2.x += boss2.velocity.x;
+            if (boss2.x <= 0 || boss2.x + boss2.width >= canvas.width) {
+                boss2.velocity.x *= -1;
+            }
+
+            // Boss bullet firing in volleys with cooldown
+            const now = Date.now();
+            if (!boss2.isCoolingDown && now - boss2.lastVolleyTime > BOSS_VOLLEY_DELAY) {
+                boss2.lastVolleyTime = now;
+                boss2.volleyCount++;
+                playSound(shootSynth, "F3", "32n");
+
+                const playerCenterX = player.x + player.width / 2;
+                const playerCenterY = player.y + player.height / 2;
+                const bossCenterX = boss2.x + boss2.width / 2;
+                const bossCenterY = boss2.y + boss2.height / 2;
+                
+                // Fire a burst of 3 bullets with slight spread
+                for (let i = 0; i < 3; i++) {
+                    let dx = playerCenterX - bossCenterX;
+                    let dy = playerCenterY - bossCenterY;
+                    
+                    const spread = 0.5;
+                    dx += (Math.random() - 0.5) * spread * boss2.width;
+                    dy += (Math.random() - 0.5) * spread * boss2.height;
+
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    let vx = (dx / distance) * BOSS_BULLET_SPEED;
+                    let vy = (dy / distance) * BOSS_BULLET_SPEED;
+
+                    boss2.bullets.push({
+                        x: bossCenterX,
+                        y: bossCenterY,
+                        radius: 5,
+                        color: '#ff4500',
+                        velocity: { x: vx, y: vy }
+                    });
+                }
+                
+                if (boss2.volleyCount >= BOSS_VOLLEY_COUNT) {
+                    boss2.isCoolingDown = true;
+                    boss2.cooldownStartTime = Date.now();
+                    boss2.volleyCount = 0;
+                }
+            }
+
+            // Boss tilt and player tracking
+            boss2.onBossTimer++;
+            if (boss2.onBossTimer > 200) {
+                const targetX = player.x + player.width / 2;
+                if (targetX < boss2.x + boss2.width / 2 - 20) {
+                    boss2.velocity.x = -1.5;
+                } else if (targetX > boss2.x + boss2.width / 2 + 20) {
+                    boss2.velocity.x = 1.5;
+                } else {
+                    boss2.velocity.x = 0;
+                }
+                boss2.onBossTimer = 0;
+            }
+
+            // Update and draw bullets
+            boss2.bullets.forEach((bullet, index) => {
+                bullet.x += bullet.velocity.x;
+                bullet.y += bullet.velocity.y;
+                drawBullet(bullet);
+
+                // Check for player-bullet collision
+                if (Math.hypot(player.x + player.width / 2 - bullet.x, player.y + player.height / 2 - bullet.y) < player.width / 2 + bullet.radius) {
+                    player.lives--;
+                    updateLivesDisplay();
+                    playSound(hitSynth, "F2", "8n");
+                    boss2.bullets.splice(index, 1);
+                    if (player.lives <= 0) {
+                        isGameOver = true;
+                        isGameRunning = false;
+                        showMessageModal("WHAT IS WRONG with YOU", `your score is ONLY ${score}`);
+                    }
+                }
+            });
+
+            boss2.bullets = boss2.bullets.filter(bullet => bullet.y < canvas.height && bullet.y > 0 && bullet.x > 0 && bullet.x < canvas.width);
+        }
+
+        // Check for game over (falling off the bottom of the screen)
+        if (player.y > canvas.height) {
+            player.lives--;
+            updateLivesDisplay();
+            playSound(hitSynth, "F2", "8n");
+            if (player.lives <= 0) {
+                isGameOver = true;
+                isGameRunning = false;
+                showMessageModal("WHAT IS WRONG with YOU", `your score is ONLY ${score}`);
+            } else {
+                player.x = 50;
+                player.y = 400;
+                player.velocity.x = 0;
+                player.velocity.y = 0;
+            }
+        }
+    }
+
+    /**
+     * The main game loop that runs every frame.
+     */
+    function gameLoop() {
+        if (isGameOver || !isGameRunning) {
+            return;
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        switch(level) {
+            case 1:
+                updateLevel1();
+                break;
+            case 2:
+                updateLevel2();
+                if (isBoss1Alive) {
+                    drawStitchBoss(boss1);
+                }
+                break;
+            case 3:
+                updateLevel3();
+                break;
+            case 4:
+                updateLevel4();
+                if (isBoss2Alive) {
+                    drawBoss2(boss2);
+                    boss2.bullets.forEach(drawBullet);
+                }
+                playerProjectiles.forEach(drawPlayerProjectile);
+                break;
+        }
+        
+        drawPlatforms();
+        drawCoins();
+        drawPlayer();
+        
+        requestAnimationFrame(gameLoop);
+    }
+    
+    // --- Event Listeners and Functions ---
+    
+    /**
+     * Handles keyboard key presses.
+     */
+    document.addEventListener('keydown', (event) => {
+        if (isGameRunning) {
+            switch(event.key) {
+                case 'ArrowRight':
+                case 'd':
+                    keys.right = true;
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                    keys.left = true;
+                    break;
+                case 'ArrowUp':
+                case 'w':
+                    if (player.onGround || player.jumpsLeft > 0) {
+                        player.velocity.y = currentJumpForce;
+                        player.onGround = false;
+                        player.jumpsLeft--;
+                        playSound(jumpSynth, "C4", "8n");
+                    }
+                    break;
+                case 'ArrowDown':
+                case 's':
+                    keys.down = true;
+                    break;
+            }
+        }
+    });
+
+    /**
+     * Handles keyboard key releases.
+     */
+    document.addEventListener('keyup', (event) => {
+        if (isGameRunning) {
+            switch(event.key) {
+                case 'ArrowRight':
+                case 'd':
+                    keys.right = false;
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                    keys.left = false;
+                    break;
+                case 'ArrowDown':
+                case 's':
+                    keys.down = false;
+                    break;
+            }
+        }
+    });
+
+    /**
+     * Starts the game when the "Play Crrrocki" button is clicked.
+     */
+    playButton.addEventListener('click', () => {
+        mainMenu.classList.add('hidden');
+        gameUI.classList.remove('hidden');
+        resetGame();
+        isGameRunning = true;
+        gameLoop();
+    });
+    
+    /**
+     * Shows the "How to Play" modal.
+     */
+    howToPlayButton.addEventListener('click', () => {
+        showHowToPlayModal();
+    });
+    
+    /**
+     * Shows the "New Game Coming Soon" modal.
+     */
+    comingSoonButton.addEventListener('click', () => {
+        showComingSoonModal();
+    });
+
+    /**
+     * Restarts the game when the "Restart Game" button is clicked.
+     */
+    restartButton.addEventListener('click', () => {
+        resetGame();
+        isGameRunning = true;
+        gameLoop();
+    });
+
+    /**
+     * Handles returning to the main menu from the game.
+     */
+    menuButton.addEventListener('click', () => {
+        isGameRunning = false;
+        gameUI.classList.add('hidden');
+        mainMenu.classList.remove('hidden');
+        resetGame();
+    });
+    
+    /**
+     * Closes the message modal.
+     */
+    closeModalButton.addEventListener('click', () => {
+        messageModal.style.display = 'none';
+    });
+    
+    /**
+     * Closes the "How to Play" modal.
+     */
+    closeHowToPlayModalButton.addEventListener('click', () => {
+        howToPlayModal.style.display = 'none';
+    });
+
+</script>
+
+</body>
+</html>
